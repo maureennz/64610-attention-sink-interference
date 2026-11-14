@@ -1,0 +1,65 @@
+{
+  "modifiers": [
+    "red", "blue", "green", "black", "white", "gray", "brown", "pink", "purple", "yellow",
+    "golden", "silver", "dark", "bright", "old", "young", "tall", "short", "quiet", "loud",
+    "quick", "slow", "heavy", "sharp", "smooth", "rough", "soft", "warm", "cold", "dry",
+    "wet", "clean", "wild", "calm", "proud", "shy", "bold", "brave", "lazy", "happy",
+    "sad", "tiny", "giant", "hidden", "lost", "broken", "frozen", "ancient", "modern", "royal",
+    "secret", "silent", "lucky", "rusty", "dusty", "noisy", "sleepy", "hungry", "clever", "gentle",
+    "fierce", "strange", "famous", "humble", "narrow", "hollow", "plain", "fancy", "rare", "busy"
+  ],
+  "values": [
+    "harbor", "meadow", "lantern", "violet", "copper", "orbit", "pebble", "thunder", "velvet", "compass",
+    "ember", "willow", "quartz", "cobalt", "marble", "prism", "river", "forest", "valley", "canyon",
+    "island", "desert", "ocean", "storm", "breeze", "shadow", "sunset", "dawn", "winter", "summer",
+    "autumn", "crystal", "diamond", "ruby", "pearl", "iron", "steel", "bronze", "silk", "cotton",
+    "timber", "granite", "coral", "comet", "planet", "galaxy", "rocket", "signal", "engine", "anchor",
+    "arrow", "badge", "banner", "circle", "echo", "flame", "glory", "legend", "magic", "melody",
+    "puzzle", "rhythm", "spirit", "summit", "voyage", "wonder", "horizon", "glacier", "jungle", "volcano",
+    "lagoon", "rainbow", "mist", "frost", "snow", "cloud", "moon", "star", "dust", "smoke",
+    "amber", "ivory", "jade", "onyx", "opal", "topaz", "garnet", "emerald", "sapphire", "cedar",
+    "maple", "birch", "aspen", "lotus", "tulip", "daisy", "orchid", "clover", "ivy", "moss"
+  ],
+  "categories": {
+    "animal": [
+      "falcon", "fox", "heron", "tiger", "lion", "wolf", "bear", "deer", "horse", "sheep",
+      "goat", "rabbit", "mouse", "snake", "eagle", "hawk", "owl", "crow", "duck", "goose",
+      "swan", "frog", "turtle", "whale", "shark", "dolphin", "seal", "otter", "beaver", "monkey",
+      "zebra", "camel", "donkey", "pig", "cow", "dog", "cat", "bat", "rat", "crab",
+      "spider", "ant", "bee", "moth", "parrot", "pigeon", "robin", "salmon", "trout", "moose",
+      "bison", "panda", "lizard", "squirrel", "raccoon", "badger", "leopard", "elephant", "giraffe", "penguin"
+    ],
+    "food": [
+      "apple", "banana", "cherry", "grape", "lemon", "lime", "mango", "melon", "peach", "pear",
+      "plum", "berry", "carrot", "onion", "potato", "tomato", "pepper", "garlic", "bean", "corn",
+      "rice", "bread", "cheese", "butter", "pasta", "pizza", "salad", "soup", "cake", "cookie",
+      "pie", "honey", "sugar", "salt", "egg", "bacon", "ham", "steak", "sausage", "noodle",
+      "olive", "coconut", "pumpkin", "spinach", "cabbage", "celery", "ginger", "almond", "walnut", "peanut",
+      "muffin", "bagel", "waffle", "yogurt", "cereal", "biscuit", "pancake", "sandwich", "burger", "toast"
+    ],
+    "occupation": [
+      "doctor", "nurse", "teacher", "lawyer", "judge", "farmer", "baker", "butcher", "pilot", "sailor",
+      "soldier", "driver", "painter", "singer", "dancer", "actor", "writer", "poet", "chef", "clerk",
+      "banker", "miner", "priest", "monk", "king", "queen", "prince", "knight", "guard", "thief",
+      "spy", "scientist", "engineer", "architect", "dentist", "surgeon", "plumber", "carpenter", "mechanic", "tailor",
+      "barber", "waiter", "cashier", "janitor", "librarian", "professor", "student", "coach", "referee", "detective",
+      "sheriff", "mayor", "senator", "merchant", "hunter", "shepherd", "weaver", "sculptor", "editor", "pirate"
+    ],
+    "object": [
+      "hammer", "wrench", "drill", "saw", "knife", "fork", "spoon", "plate", "bowl", "cup",
+      "bottle", "jar", "basket", "bucket", "ladder", "rope", "chain", "lamp", "candle", "mirror",
+      "clock", "chair", "table", "desk", "couch", "bed", "pillow", "blanket", "carpet", "curtain",
+      "door", "window", "shelf", "drawer", "cabinet", "key", "lock", "brush", "comb", "towel",
+      "broom", "shovel", "rake", "axe", "needle", "button", "ribbon", "pencil", "pen", "notebook",
+      "envelope", "stamp", "umbrella", "wallet", "helmet", "bell", "drum", "kettle", "funnel", "magnet"
+    ],
+    "place": [
+      "lodge", "tower", "house", "castle", "palace", "temple", "church", "chapel", "barn", "cabin",
+      "cottage", "hotel", "motel", "inn", "tavern", "bakery", "library", "museum", "theater", "stadium",
+      "station", "airport", "bridge", "tunnel", "market", "mall", "shop", "store", "bank", "school",
+      "college", "hospital", "clinic", "prison", "court", "factory", "mill", "mine", "farm", "garden",
+      "park", "plaza", "fountain", "garage", "warehouse", "office", "studio", "gallery", "arena", "fort",
+      "bunker", "pier", "dock", "cafe", "diner", "pharmacy", "laundry", "casino", "embassy", "monastery"
+    ]
+  }
+}
