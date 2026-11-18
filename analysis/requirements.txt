@@ -1,0 +1,5 @@
+# On top of heads/requirements.txt
+pandas>=2.1
+pyarrow>=15
+matplotlib>=3.8
+pytest>=8
