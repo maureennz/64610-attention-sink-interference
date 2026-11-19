@@ -10,7 +10,8 @@ Also reported per head (to explain why NIAH heads fail here, cf. Maureen's pilot
   argmax_distractor  ... on another record's value token
   attn_target        mean attention weight on the target value token
   sink_mass          mean attention weight on the sink
-  score_<condition>  the score within low / lex / sem separately
+  <metric>_<condition>  score / argmax_sink / argmax_distractor / sink_mass within low, lex, sem
+                     (printed as target/sink/distractor shares per condition)
 
 Calibration prompts only (never eval). Output is readable by run.py --heads:
   {"retrieval_heads": [...score ≥ threshold...], "top_50": [...], "scores": [[...]], "per_head": [...]}
@@ -99,8 +100,12 @@ def main():
                              "argmax_distractor": round(float(frac(on_dis, allc)[l, h]), 4),
                              "attn_target": round(float(w_target[correct][:, l, h].mean()), 4),
                              "sink_mass": round(float(w_sink[correct][:, l, h].mean()), 4),
-                             **{f"score_{c}": round(float(frac(on_target, cond == c)[l, h]), 4)
-                                for c in CONDITIONS if (cond == c).any()}})
+                             **{f"{name}_{c}": round(float(frac(mask, cond == c)[l, h]), 4)
+                                for c in CONDITIONS if (cond == c).any()
+                                for name, mask in (("score", on_target), ("argmax_sink", on_sink),
+                                                   ("argmax_distractor", on_dis))},
+                             **{f"sink_mass_{c}": round(float(w_sink[correct & (cond == c)][:, l, h].mean()), 4)
+                                for c in CONDITIONS if (correct & (cond == c)).any()}})
     ranked = sorted(per_head, key=lambda d: -d["score"])
     out = {"model": args.model, "source": args.prompts or f"dev calib prompts ({args.dev} pairs/family, "
                                                          f"N={args.dev_n_records})",
@@ -128,7 +133,8 @@ def main():
     for d in ranked[:20]:
         print(f"  L{d['layer']}H{d['head']}: score {d['score']:.3f}  sink {d['argmax_sink']:.2f}  "
               f"distractor {d['argmax_distractor']:.2f}  attn_target {d['attn_target']:.3f}  "
-              + "  ".join(f"{c} {d.get('score_' + c, float('nan')):.2f}" for c in CONDITIONS))
+              + "  ".join(f"{c} {d.get('score_' + c, float('nan')):.2f}/{d.get('argmax_sink_' + c, float('nan')):.2f}"
+                          f"/{d.get('argmax_distractor_' + c, float('nan')):.2f}" for c in CONDITIONS))
     print(f"wrote {path}")
 
 
