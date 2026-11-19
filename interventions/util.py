@@ -42,6 +42,8 @@ def load_heads(path_or_key, top=None):
     if top is given) or a plain JSON list of [layer, head] / {"layer", "head"}.
     """
     path = Path(path_or_key)
+    if not path.exists() and (ROOT / path).exists():  # relative to the repo root (jobs run from interventions/)
+        path = ROOT / path
     if not path.exists():
         path = ROOT / "heads" / "results" / str(path_or_key) / "retrieval_scores.json"
     obj = json.loads(path.read_text())
