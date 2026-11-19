@@ -86,7 +86,7 @@ class Runner:
             self.random_sets = {k: [tuple(h) for h in v] for k, v in rs.items()}
         else:
             sets = layer_matched_random_sets(self.heads, self.n_layers, self.n_heads, args.n_random,
-                                             util.load_heads(args.model), args.seed)
+                                             util.load_heads(args.exclude_heads or args.model), args.seed)
             self.random_sets = {f"random_{k}": s for k, s in enumerate(sets)}
         self.head_sets = {"retrieval": self.heads, **self.random_sets}
         self.layers_needed = sorted({l for hs in self.head_sets.values() for l, _ in hs})
@@ -297,6 +297,8 @@ def main():
     p.add_argument("--heads", default=None, help="head file (default: the model's NIAH list)")
     p.add_argument("--top", type=int, default=None, help="use the top-k heads by NIAH score")
     p.add_argument("--random-sets", default=None, help="JSON from heads.py (default: generate with --seed)")
+    p.add_argument("--exclude-heads", default=None,
+                   help="heads random sets must avoid (default: the model's NIAH list; all its retrieval_heads are used)")
     p.add_argument("--n-random", type=int, default=20)
     p.add_argument("--parts", nargs="+", default=ALL_PARTS, choices=ALL_PARTS)
     p.add_argument("--deltas", type=parse_delta, nargs="+", default=[-math.inf, -4, -2, -1, -0.5, 0.5, 1, 2, 4, 6])

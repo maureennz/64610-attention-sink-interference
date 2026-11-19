@@ -34,14 +34,17 @@ def main():
     p.add_argument("--top", type=int, default=8, help="use the top-k NIAH heads for the checks")
     p.add_argument("--n-records", type=int, default=16)
     p.add_argument("--skip-hf", action="store_true", help="skip V2/V3 (no second model copy)")
+    p.add_argument("--sink-positions", type=int, nargs="+", help="if heads/results/<model>/sinks.json is missing")
+    p.add_argument("--heads", nargs="+", help="layer,head pairs (if the model has no retrieval_scores.json yet)")
     args = p.parse_args()
 
-    rows, tok = util.dev_prompts(args.model, args.n_records, pairs=2)
+    rows, tok = util.dev_prompts(args.model, args.n_records, pairs=2, sink_positions=args.sink_positions)
     rows = rows[:4]
     model = util.load_tl(args.model)
     device = model.cfg.device
     n_layers, n_heads = model.cfg.n_layers, model.cfg.n_heads
-    heads = util.load_heads(args.model, top=args.top)
+    heads = ([tuple(int(x) for x in h.split(",")) for h in args.heads] if args.heads
+             else util.load_heads(args.model, top=args.top))
     sink = rows[0]["sink_positions"]
     tokens = torch.tensor([r["tokens"] for r in rows], device=device)
     B = len(rows)

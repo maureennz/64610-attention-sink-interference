@@ -11,6 +11,7 @@
 
 set -euo pipefail
 export HF_HOME=${HF_HOME:-$HOME/orcd/pool/hf_cache}
+export HF_TOKEN=${HF_TOKEN:-$(cat ~/.cache/huggingface/token 2>/dev/null || true)}
 
 module load miniforge/25.11.0-0
 eval "$(conda shell.bash hook)"

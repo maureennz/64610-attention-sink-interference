@@ -12,6 +12,7 @@
 set -euo pipefail
 MODEL=${1:-qwen2.5-1.5b}
 export HF_HOME=${HF_HOME:-$HOME/orcd/pool/hf_cache}
+export HF_TOKEN=${HF_TOKEN:-$(cat ~/.cache/huggingface/token 2>/dev/null || true)}
 
 module load miniforge/25.11.0-0
 eval "$(conda shell.bash hook)"
@@ -19,4 +20,4 @@ conda activate attn-sink
 
 nvidia-smi --query-gpu=name,memory.total --format=csv
 cd interventions
-python validate.py --model "$MODEL"
+python validate.py --model "$MODEL" "${@:2}"

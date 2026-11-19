@@ -22,7 +22,7 @@ def load_prompts(path):
         return [json.loads(line) for line in f]
 
 
-def dev_prompts(model_key, n_records=16, pairs=4, split="calib", seed=0, context_len=1000):
+def dev_prompts(model_key, n_records=16, pairs=4, split="calib", seed=0, context_len=1000, sink_positions=None):
     """Small prompt set for development, built with Anne's generator (vocabulary filtered with this
     model's tokenizer only, so it does not need access to the gated Llama repo)."""
     from common import MODELS, load_filler_sentences
@@ -30,7 +30,7 @@ def dev_prompts(model_key, n_records=16, pairs=4, split="calib", seed=0, context
 
     tok = load_tokenizer(model_key)
     gen = PromptGenerator(model_key, tok, Vocabulary(ROOT / "data/vocab.json", [tok]),
-                          Filler(tok, load_filler_sentences()), load_sink_positions(model_key),
+                          Filler(tok, load_filler_sentences()), sink_positions or load_sink_positions(model_key),
                           context_len=context_len, seed=seed, revision=MODELS[model_key][1])
     return gen.generate(split, n_records, pairs), tok
 
