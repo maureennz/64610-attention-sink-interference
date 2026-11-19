@@ -17,6 +17,22 @@ By default a word is kept only if it is a single token in **both** models' token
 access to the gated Llama repo; pass `--vocab-models qwen2.5-1.5b` to skip that, but then Qwen and
 Llama prompts will not contain the same records.
 
+### Current prompt sets (provisional, 2026-11-19)
+
+Llama access is still pending, so the Qwen prompts in use were built with a **Qwen-only vocabulary**,
+with every other setting at its default (`--context-len 1000 --lex-share first --low-partner random --seed 0`):
+
+```bash
+python data/generate.py --model qwen2.5-1.5b --vocab-models qwen2.5-1.5b --split eval  --pairs 200 --n-records 8
+python data/generate.py --model qwen2.5-1.5b --vocab-models qwen2.5-1.5b --split calib --pairs 200 --n-records 8
+```
+
+- N = 8 is a working choice (Isabella's suggestion), not yet confirmed by `calibrate.py`.
+- Each file has 1200 prompts: 200 pairs per family × (low, lex/sem, nodist); target slots are balanced, 25 per slot per condition.
+- Once someone has Llama access, regenerate both splits with the default `--vocab-models` (both
+  tokenizers) and rerun anything computed on these files. The Llama filter can only remove words, but removing
+  any word changes the random draws, so the records will differ. Check the `vocab_models` field to tell the two versions apart.
+
 ## Prompt layout
 
 ```
@@ -73,6 +89,7 @@ Added fields:
 | `record_spans` | `[start, end)` of each record; with `question_start`, everything else after the prefix is filler |
 | `question_start` | first token of `\n\nQuestion:` |
 | `sink_positions` | copied from `heads/results/<model>/sinks.json` |
+| `vocab_models` | tokenizers the word pools were filtered against (`--vocab-models`); prompts with different values hold different records |
 
 Things to know:
 - Feed `tokens` to the model, not `text`. Re-tokenizing `text` is not guaranteed to give the same ids.
