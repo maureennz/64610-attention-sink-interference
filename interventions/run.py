@@ -97,8 +97,9 @@ class Runner:
         self.batches = [list(range(i, min(i + args.batch, len(self.rows)))) for i in range(0, len(self.rows), args.batch)]
 
     # ---- forward passes -------------------------------------------------------------------
-    def forward(self, idx, plans=None, extra_hooks=()):
-        iv = Intervention(plans=plans or {}, n_heads=self.n_heads, record_layers=self.layers_needed)
+    def forward(self, idx, plans=None, extra_hooks=(), record_all=False):
+        iv = Intervention(plans=plans or {}, n_heads=self.n_heads,
+                          record_layers=None if record_all else self.layers_needed)
         tokens = torch.tensor([self.rows[i]["tokens"] for i in idx], device=self.dev)
         with torch.inference_mode():
             logits = self.model.run_with_hooks(tokens, fwd_hooks=iv.tl_hooks(self.n_layers) + list(extra_hooks))
@@ -110,8 +111,7 @@ class Runner:
         return torch.tensor([[positions[i]] for i in idx])
 
     # ---- rows -------------------------------------------------------------------------------
-    def add_rows(self, idx, logits, iv, head_set, experiment, control, delta, intervened, ratio=np.nan,
-                 per_head=False):
+    def add_rows(self, idx, logits, iv, head_set, experiment, control, delta, intervened, ratio=np.nan):
         hl = self.head_sets[head_set]
         scores = iv.answer_scores(hl)  # [b, nh, S]
         for j, i in enumerate(idx):
@@ -123,12 +123,22 @@ class Runner:
                    **self.metrics.output_metrics(logits[j], r["target_value_id"], r["distractor_value_ids"]),
                    **avg, "git_commit": self.commit, "timestamp": self.stamp}
             self.results.append(row)
-            if per_head:
-                for (layer, head), h in zip(hl, heads):
-                    self.head_stats.append({**{c: r[c] for c in IDENT}, "experiment": "exp1", "head_set": head_set,
-                                            "control": "none", "intervened_pos": self.sink[0], "delta": 0.0,
-                                            "layer": layer, "head": head, **h,
-                                            "git_commit": self.commit, "timestamp": self.stamp})
+
+    def add_head_stats(self, idx, iv):
+        """Exp 1 per-head table at δ = 0 for ALL heads (from the clean pass, no extra forwards), so Exp 1
+        can be analysed for any head set later. `in_<set>` columns mark membership of the run's head sets."""
+        all_heads = [(l, h) for l in range(self.n_layers) for h in range(self.n_heads)]
+        scores = iv.answer_scores(all_heads)  # [b, L*H, S]
+        member = {"in_retrieval": set(self.heads)}
+        for j, i in enumerate(idx):
+            r = self.rows[i]
+            _, heads = self.metrics.attention_metrics(scores[j], r, self.masks[i])
+            for (layer, head), h in zip(all_heads, heads):
+                self.head_stats.append({**{c: r[c] for c in IDENT}, "experiment": "exp1", "head_set": "all",
+                                        "control": "none", "intervened_pos": self.sink[0], "delta": 0.0,
+                                        "layer": layer, "head": head,
+                                        **{k: (layer, head) in v for k, v in member.items()}, **h,
+                                        "git_commit": self.commit, "timestamp": self.stamp})
 
     # ---- clean pass -------------------------------------------------------------------------
     def clean_pass(self):
@@ -152,7 +162,8 @@ class Runner:
         v_hooks = [(f"blocks.{l}.attn.hook_v", grab_v) for l in heads_by_layer]
 
         for idx in self.batches:
-            logits, iv = self.forward(idx, extra_hooks=v_hooks)
+            logits, iv = self.forward(idx, extra_hooks=v_hooks, record_all=True)
+            self.add_head_stats(idx, iv)
             scores = iv.answer_scores(self.heads)  # [b, nh, S]
             w = torch.softmax(scores, -1)
             sink_w = group_logweight(scores, self.keys_for(idx)).exp()
@@ -166,7 +177,7 @@ class Runner:
             for hs in self.head_sets:
                 if hs.startswith("random") and "random" not in a.parts:
                     continue
-                self.add_rows(idx, logits, iv, hs, "exp2", "none", 0.0, self.sink[0], per_head=(hs == "retrieval"))
+                self.add_rows(idx, logits, iv, hs, "exp2", "none", 0.0, self.sink[0])
             for control in ["nonsink", "nonsink_punct", "output_scale"]:
                 if control in a.parts:
                     pos = self.top_tok[control] if control.startswith("nonsink") else self.sink[0]

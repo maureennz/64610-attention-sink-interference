@@ -282,7 +282,9 @@ def main():
             "robustness": fig_robustness(results, fam, args.delta), "intrusion": fig_intrusion(results, fam),
             "attention_shift": fig_attention_shift(results, fam)}
     if heads is not None:
-        figs["exp1_heads"] = fig_exp1(heads, fam)
+        # head_stats may cover every head (interventions/run.py); plot only the chosen head set
+        shown = heads[heads.in_retrieval] if "in_retrieval" in heads else heads
+        figs["exp1_heads"] = fig_exp1(shown, fam)
     if patch is not None:
         figs["patch"] = fig_patch(patch)
     if (data / "ppl.parquet").exists():
