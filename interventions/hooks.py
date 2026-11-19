@@ -133,6 +133,7 @@ class Intervention:
     plans: dict = field(default_factory=dict)   # layer -> LayerPlan
     n_heads: int = 0
     record: bool = True
+    record_layers: object = None                   # None = all layers
     recorded: dict = field(default_factory=dict)  # layer -> [b, H, S] float32 cpu (after edits)
     stashes: dict = field(default_factory=dict)   # layer -> stash from edit_scores
 
@@ -141,7 +142,7 @@ class Intervention:
             plan = self.plans.get(layer)
             if plan is not None:
                 scores, self.stashes[layer] = edit_scores(scores, plan)
-            if self.record:
+            if self.record and (self.record_layers is None or layer in self.record_layers):
                 self.recorded[layer] = scores[:, :, -1, :].detach().float().cpu()
             return scores
         return hook
@@ -157,9 +158,9 @@ class Intervention:
     def tl_hooks(self, n_layers):
         """fwd_hooks for TransformerLens run_with_hooks."""
         hooks = []
-        if self.record or self.plans:
-            layers = range(n_layers) if self.record else sorted(self.plans)
-            hooks += [(f"blocks.{l}.attn.hook_attn_scores", self.scores_hook(l)) for l in layers]
+        rec = set(range(n_layers) if self.record_layers is None else self.record_layers) if self.record else set()
+        layers = sorted(rec | set(self.plans))
+        hooks += [(f"blocks.{l}.attn.hook_attn_scores", self.scores_hook(l)) for l in layers]
         hooks += [(f"blocks.{l}.attn.hook_z", self.z_hook(l))
                   for l, p in self.plans.items() if p.mode == "scale_output"]
         return hooks
