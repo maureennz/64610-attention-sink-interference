@@ -264,8 +264,10 @@ def main():
 
     table = stats.interaction_table(results)
     save_csv(table, "interaction_table")
-    sweep = sorted(d for d in results.delta.dropna().unique() if d != 0)
-    if results.head_set.str.startswith("random").any():
+    is_random = results.head_set.str.startswith("random")
+    if is_random.any():
+        # only the δ values the random sets were run at (they may use a subset of the main grid)
+        sweep = sorted(d for d in results[is_random].delta.dropna().unique() if d != 0)
         save_csv(pd.DataFrame([stats.vs_random(results, f, d) for f in fam for d in sweep]), "vs_random")
     patch = None
     if (results.experiment == "patch").any():
