@@ -288,7 +288,7 @@ def main():
     p.add_argument("--random-sets", default=None, help="JSON from heads.py (default: generate with --seed)")
     p.add_argument("--n-random", type=int, default=20)
     p.add_argument("--parts", nargs="+", default=ALL_PARTS, choices=ALL_PARTS)
-    p.add_argument("--deltas", type=parse_delta, nargs="+", default=[-math.inf, -4, -2, -1, -0.5, 0.5, 1, 2])
+    p.add_argument("--deltas", type=parse_delta, nargs="+", default=[-math.inf, -4, -2, -1, -0.5, 0.5, 1, 2, 4, 6])
     p.add_argument("--random-deltas", type=parse_delta, nargs="+", default=[-math.inf, -2, 2])
     p.add_argument("--ratios", type=float, nargs="+", default=[0.0, 0.25, 0.5, 2.0])
     p.add_argument("--batch", type=int, default=8)
