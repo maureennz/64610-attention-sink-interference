@@ -80,13 +80,16 @@ def main():
         # precision probe on all dev prompts at δ = 0 and δ = -2
         n = min(len(rows), 24)
         tokens = torch.tensor([r["tokens"] for r in rows[:n]], device=dev)
-        keys = torch.tensor([sink] * n)
         out = {}
         for d in [0.0, -2.0]:
-            iv = Intervention(plans=build_plans(heads, keys, d), n_heads=n_heads, record=False)
-            with torch.inference_mode():
-                out[d] = torch.cat([model.run_with_hooks(tokens[i:i + 4], fwd_hooks=iv.tl_hooks(n_layers))[:, -1].float().cpu()
-                                    for i in range(0, n, 4)])
+            chunks = []
+            for i in range(0, n, 4):
+                t = tokens[i:i + 4]
+                iv = Intervention(plans=build_plans(heads, torch.tensor([sink] * len(t)), d), n_heads=n_heads,
+                                  record=False)
+                with torch.inference_mode():
+                    chunks.append(model.run_with_hooks(t, fwd_hooks=iv.tl_hooks(n_layers))[:, -1].float().cpu())
+            out[d] = torch.cat(chunks)
         answer_logits[dtype] = out
         del model
         torch.cuda.empty_cache()

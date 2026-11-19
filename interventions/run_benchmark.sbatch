@@ -19,4 +19,4 @@ conda activate attn-sink
 
 nvidia-smi --query-gpu=name,memory.total --format=csv
 cd interventions
-python benchmark.py --model "$MODEL"
+python benchmark.py --model "$MODEL" "${@:2}"
