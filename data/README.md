@@ -17,21 +17,30 @@ By default a word is kept only if it is a single token in **both** models' token
 access to the gated Llama repo; pass `--vocab-models qwen2.5-1.5b` to skip that, but then Qwen and
 Llama prompts will not contain the same records.
 
-### Current prompt sets (provisional, 2026-11-19)
+### Current prompt sets (2026-11-19)
 
-Llama access is still pending, so the Qwen prompts in use were built with a **Qwen-only vocabulary**,
-with every other setting at its default (`--context-len 1000 --lex-share first --low-partner random --seed 0`):
+The Qwen prompts in use, built with a **Qwen-only vocabulary** because Llama access is still pending:
 
 ```bash
-python data/generate.py --model qwen2.5-1.5b --vocab-models qwen2.5-1.5b --split eval  --pairs 200 --n-records 8
-python data/generate.py --model qwen2.5-1.5b --vocab-models qwen2.5-1.5b --split calib --pairs 200 --n-records 8
+python data/generate.py --model qwen2.5-1.5b --vocab-models qwen2.5-1.5b --split eval  --pairs 200 --n-records 8 --lex-share mixed --low-partner matched
+python data/generate.py --model qwen2.5-1.5b --vocab-models qwen2.5-1.5b --split calib --pairs 200 --n-records 8 --lex-share mixed --low-partner matched
 ```
 
-- N = 8 is a working choice (Isabella's suggestion), not yet confirmed by `calibrate.py`.
-- Each file has 1200 prompts: 200 pairs per family × (low, lex/sem, nodist); target slots are balanced, 25 per slot per condition.
-- Once someone has Llama access, regenerate both splits with the default `--vocab-models` (both
-  tokenizers) and rerun anything computed on these files. The Llama filter can only remove words, but removing
-  any word changes the random draws, so the records will differ. Check the `vocab_models` field to tell the two versions apart.
+- **N = 8** (team choice, from Isabella's calibration run at N ∈ {8, 12}).
+- **`--lex-share mixed`** because with `first` (or `second`) the target's other key word is unique in the list,
+  so the model matches on that word alone and lexical distractors cause no interference
+  (Isabella's calibration grid, `interventions/NOTES.md` on branch `iw-interventions`).
+  `mixed` forces the model to match both words of the key.
+- **`--low-partner matched`** so `low` lists repeat words exactly as much as `lex` lists do; this rules out list
+  repetition as the cause of any lex − low difference.
+- **The `sem` condition still has a unique-modifier shortcut** (its distractors keep their own modifiers). Fixing it
+  needs a generator change; until then, expect little semantic interference.
+- An earlier set used the defaults (`first` / `random`) and gave 97–98% accuracy in every condition. Its Exp 1
+  outputs are kept in `heads/results/qwen2.5-1.5b/exp1_lexfirst-random_N8/` for reference.
+- Each file has 1200 prompts: 200 pairs per family × (low, lex/sem, nodist). Target slots are balanced.
+- Once someone has Llama access, regenerate both splits with the default `--vocab-models` (both tokenizers) and
+  rerun anything computed on these files: the records will change. The `vocab_models` field tells the versions apart.
+  Isabella's calibration prompts were built with both tokenizers, so they don't hold the same records as these.
 
 ## Prompt layout
 

@@ -12,3 +12,6 @@ hf_cache/
 
 # Cluster job logs
 slurm-*.out
+
+# Regenerable experiment outputs (large parquet)
+heads/runs/
