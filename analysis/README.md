@@ -37,6 +37,7 @@ Perplexity: `ppl_row(model, head_set, control, delta, logits_fn, wikitext_chunks
 | `qk_margin` | score to target value token − max score to a distractor value token (NaN for `nodist`) |
 | `sink_score` | pre-softmax score to the sink (logsumexp if several sink positions) |
 | `sink_mass` | attention weight on the sink |
+| `sink_rel` | log(sink_mass / non-sink mass); unlike `sink_score`, unchanged when all scores at the query shift together. Main Exp 1 measure |
 | `attn_target`, `attn_distractors` | weight on the target value token / sum over distractor value tokens |
 | `attn_punct` | weight on tokens that are only punctuation/whitespace, excluding the above |
 | `attn_filler` | weight on non-punctuation filler |
@@ -70,8 +71,10 @@ position) so the analysis can run on real outputs; it is not the experiment's im
   random sets, bootstrapped (primary); plus the rank p-value. The rank p-value can't go below
   1/(K+1), so with K = 10 random sets it is never below 0.09; it needs K ≥ 19 to reach 0.05.
 - Patching (`patch_effect`): share of the low − high margin gap closed, E[M_patch − M_high] / E[M_low − M_high].
-- Exp 1 (`exp1_per_head`, `exp1_head_set`): paired sink_score(high) − sink_score(low) at δ=0, per head
-  and averaged over the head set.
+- Exp 1 (`exp1_per_head`, `exp1_head_set`): paired metric(high) − metric(low) at δ=0 (default `sink_rel`),
+  per head and averaged over the head set. Per head: sign-flip p-value and Benjamini–Hochberg q-value
+  across heads (`sign_flip_p`, `bh`). `plots.py --exp1-metric` picks the metric in the figure; the CSVs
+  cover all three.
 
 `plots.py` writes every figure plus `interaction_table.csv`, `vs_random.csv`, `patch.csv`,
 `exp1_head_set.csv`, `exp1_per_head.csv`. Primary test: Qwen, retrieval heads, control none, δ = −2,

@@ -84,6 +84,18 @@ def test_two_sink_positions_act_as_one():
     assert avg["sink_mass"] == pytest.approx(p[:2].sum())
 
 
+def test_sink_rel_is_logit_of_mass_and_shift_invariant():
+    prompt = toy_prompt()
+    masks = metrics.region_masks(prompt, [8], 3)
+    scores = np.random.default_rng(0).normal(size=(3, 14))
+    avg, heads = metrics.attention_metrics(scores, prompt, masks)
+    for h in heads:
+        assert h["sink_rel"] == pytest.approx(np.log(h["sink_mass"] / (1 - h["sink_mass"])))
+    shifted, _ = metrics.attention_metrics(scores + 5.0, prompt, masks)
+    assert shifted["sink_rel"] == pytest.approx(avg["sink_rel"])
+    assert shifted["sink_score"] == pytest.approx(avg["sink_score"] + 5.0)
+
+
 # --- the score capture and δ hook, against unmodified HF attention ------------------------------
 
 @pytest.fixture(scope="module")
@@ -225,6 +237,14 @@ def test_exp1(fake):
     assert (heads.sort_values("diff").iloc[0]["diff"] < 0)  # and a decrease in the last two
     s = stats.exp1_head_set(fake[0], "lex", b=1000)
     assert s["lo"] < 0.5 < s["hi"]
+
+
+def test_sign_flip_and_bh():
+    rng = np.random.default_rng(0)
+    assert stats.sign_flip_p(rng.normal(1, 1, 50), b=2000) < 0.01
+    assert stats.sign_flip_p(rng.normal(0, 1, 50), b=2000) > 0.05
+    # hand-computed BH: p sorted [.01, .02, .03, .5] -> q [.04, .04, .04, .5]
+    assert stats.bh([0.03, 0.5, 0.01, 0.02]) == pytest.approx([0.04, 0.5, 0.04, 0.04])
 
 
 def test_intrusion_rate():

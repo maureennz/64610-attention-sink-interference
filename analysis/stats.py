@@ -197,19 +197,44 @@ def patch_effect(df, family, metric="logit_margin", head_set="retrieval", b=B, s
     return out
 
 
-def exp1_per_head(heads, family, metric="sink_score", b=B, seed=0):
-    """Per head: paired mean of metric(high) − metric(low) at δ=0, with CI over pairs."""
+def sign_flip_p(x, b=B, seed=0):
+    """Two-sided paired sign-flip test of mean(x) = 0."""
+    x = np.asarray(x, float)
+    signs = np.random.default_rng(seed).choice([-1.0, 1.0], size=(b, len(x)))
+    null = np.abs((signs * x).mean(1))
+    return float((1 + (null >= abs(x.mean())).sum()) / (1 + b))
+
+
+def bh(p):
+    """Benjamini–Hochberg q-values."""
+    p = np.asarray(p, float)
+    order = np.argsort(p)
+    q = p[order] * len(p) / np.arange(1, len(p) + 1)
+    q = np.minimum.accumulate(q[::-1])[::-1]
+    out = np.empty_like(q)
+    out[order] = np.minimum(q, 1)
+    return out
+
+
+def exp1_per_head(heads, family, metric="sink_rel", b=B, seed=0):
+    """Per head: paired mean of metric(high) − metric(low) at δ=0, with CI over pairs,
+    sign-flip p-value, and BH q-value across heads."""
     sub = heads[(heads.high_condition == family) & heads.condition.isin(["low", family]) & (heads.delta == 0)]
     rows = []
     for (layer, head), g in sub.groupby(["layer", "head"]):
         w = g.pivot_table(index="pair_id", columns="condition", values=metric).dropna()
-        r = bootstrap_mean((w[family] - w["low"]).to_numpy(), w.index.to_numpy(), b, seed)
+        d = (w[family] - w["low"]).to_numpy()
+        r = bootstrap_mean(d, w.index.to_numpy(), b, seed)
         rows.append({"family": family, "layer": layer, "head": head, "metric": metric,
-                     "diff": r["estimate"], "lo": r["lo"], "hi": r["hi"], "n_pairs": r["n_pairs"]})
-    return pd.DataFrame(rows)
+                     "diff": r["estimate"], "lo": r["lo"], "hi": r["hi"], "n_pairs": r["n_pairs"],
+                     "p_signflip": sign_flip_p(d, b, seed)})
+    out = pd.DataFrame(rows)
+    if len(out):
+        out["q_bh"] = bh(out.p_signflip)
+    return out
 
 
-def exp1_head_set(results, family, metric="sink_score", head_set="retrieval", b=B, seed=0):
+def exp1_head_set(results, family, metric="sink_rel", head_set="retrieval", b=B, seed=0):
     """Head-set average of metric(high) − metric(low) at δ=0, paired on pair_id."""
     sub = results[(results.experiment != "patch") & (results.delta == 0) & (results.control == "none")
                   & (results.head_set == head_set) & (results.high_condition == family)]
