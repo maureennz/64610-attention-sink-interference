@@ -291,3 +291,17 @@ def test_head_lists(tmp_path, monkeypatch):
     read = lambda n: __import__("json").loads((tmp_path / "o" / f"{n}.json").read_text())
     assert read("retrieval") == [[0, 3], [1, 2]]
     assert read("sink_rising") == [[1, 2]] and read("sink_falling") == [[0, 3]]
+
+
+def test_plots_split_by_model(tmp_path, monkeypatch):
+    import plots
+    results, heads, ppl = fake_data.make(pairs=20)
+    other = [d.assign(model="llama-3.2-1b") for d in (results, heads, ppl)]
+    for name, a, b in zip(["results", "head_stats", "ppl"], (results, heads, ppl), other):
+        pd.concat([a, b]).to_parquet(tmp_path / f"{name}.parquet")
+    monkeypatch.setattr("sys.argv", ["x", "--data", str(tmp_path), "--out", str(tmp_path / "figs")])
+    monkeypatch.setattr(stats, "B", 200)
+    plots.main()
+    for model in ["qwen2.5-1.5b", "llama-3.2-1b"]:
+        t = pd.read_csv(tmp_path / "figs" / model / "interaction_table.csv")
+        assert set(t.model) == {model} and (t.n_pairs == 20).all()
