@@ -13,6 +13,7 @@ A `Plan` says, per layer, which query heads to touch, which key positions form t
   add          scores[b, h, -1, keys] += value[b, h]                  (δ; -inf allowed)
   set_ratio    set the group's weight at the answer row to value[b, h] × its current weight
   set_target   set the group's weight at the answer row to value[b, h] (matched patching, online)
+  zero_output  ablation: leave attention alone and set z[b, -1, h] to 0 (value is ignored)
   scale_output leave attention alone; multiply z[b, -1, h] by (1 - a')/(1 - a), where a is the
                group's current weight and a' = a e^δ / (a e^δ + 1 - a) with δ = value[b, h]
 
@@ -28,7 +29,7 @@ from dataclasses import dataclass, field
 
 import torch
 
-MODES = ("add", "set_ratio", "set_target", "scale_output")
+MODES = ("add", "set_ratio", "set_target", "scale_output", "zero_output")
 
 
 @dataclass
@@ -97,6 +98,9 @@ def edit_scores(scores, plan: LayerPlan):
             scores[:, heads, first_q:, k] += value.to(scores.dtype)[:, :, None]
         return scores, stash
 
+    if plan.mode == "zero_output":  # attention untouched; the z hook zeroes the output
+        stash["factor"] = torch.zeros(scores.shape[0], len(heads))
+        return scores, stash
     row = scores[:, heads, -1, :].float()  # [b, nh, S]
     if plan.mode == "add":
         delta = value
@@ -162,7 +166,7 @@ class Intervention:
         layers = sorted(rec | set(self.plans))
         hooks += [(f"blocks.{l}.attn.hook_attn_scores", self.scores_hook(l)) for l in layers]
         hooks += [(f"blocks.{l}.attn.hook_z", self.z_hook(l))
-                  for l, p in self.plans.items() if p.mode == "scale_output"]
+                  for l, p in self.plans.items() if p.mode in ("scale_output", "zero_output")]
         return hooks
 
     def answer_scores(self, layers_heads):

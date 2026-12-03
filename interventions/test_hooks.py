@@ -159,3 +159,16 @@ def test_intervention_records_post_edit_scores():
     assert torch.equal(iv.recorded[0], out[:, :, -1, :])
     assert iv.recorded[0][0, 2, 0] == s0[0, 2, -1, 0] - 1
     assert group_logweight(iv.recorded[0][:, [2]], sink_keys()).shape == (B, 1)
+
+
+def test_zero_output_zeroes_only_selected_heads_at_answer_position():
+    s0 = causal_scores()
+    heads = torch.tensor([1, 3])
+    plan = LayerPlan(heads, sink_keys(), torch.zeros(B, 2), mode="zero_output")
+    s1, stash = edit_scores(s0.clone(), plan)
+    assert torch.equal(s1, s0)  # attention untouched
+    z = torch.randn(B, S, H, D)
+    z1 = scale_z(z.clone(), heads, stash["factor"], H)
+    assert torch.all(z1[:, -1, [1, 3]] == 0)
+    assert torch.equal(z1[:, -1, [0, 2]], z[:, -1, [0, 2]])
+    assert torch.equal(z1[:, :-1], z[:, :-1])

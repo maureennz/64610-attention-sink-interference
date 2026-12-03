@@ -41,6 +41,11 @@ def main():
     p.add_argument("--dev-n-records", type=int, default=16)
     p.add_argument("--threshold", type=float, default=0.1)
     p.add_argument("--batch", type=int, default=8)
+    p.add_argument("--conditions", nargs="+", default=CONDITIONS, choices=["low", "lex", "sem", "nodist"],
+                   help="conditions used to score heads (e.g. low nodist, to avoid selecting on interference)")
+    p.add_argument("--half", type=int, choices=[0, 1], default=None,
+                   help="keep one random half of the pairs (split-half stability check)")
+    p.add_argument("--seed", type=int, default=0)
     p.add_argument("--out", default=None)
     args = p.parse_args()
 
@@ -50,7 +55,14 @@ def main():
         from generate import load_tokenizer
         rows, tok = util.load_prompts(args.prompts), load_tokenizer(args.model)
     assert all(r["split"] == "calib" for r in rows), "head selection must use calibration prompts only"
-    rows = [r for r in rows if r["condition"] in CONDITIONS]
+    conds = list(args.conditions)
+    rows = [r for r in rows if r["condition"] in conds]
+    if args.half is not None:
+        import random
+        ids = sorted({r["pair_id"] for r in rows})
+        random.Random(args.seed).shuffle(ids)
+        keep = set(ids[args.half::2])
+        rows = [r for r in rows if r["pair_id"] in keep]
     assert len({len(r["tokens"]) for r in rows}) == 1
 
     import metrics
@@ -101,18 +113,18 @@ def main():
                              "attn_target": round(float(w_target[correct][:, l, h].mean()), 4),
                              "sink_mass": round(float(w_sink[correct][:, l, h].mean()), 4),
                              **{f"{name}_{c}": round(float(frac(mask, cond == c)[l, h]), 4)
-                                for c in CONDITIONS if (cond == c).any()
+                                for c in conds if (cond == c).any()
                                 for name, mask in (("score", on_target), ("argmax_sink", on_sink),
                                                    ("argmax_distractor", on_dis))},
                              **{f"sink_mass_{c}": round(float(w_sink[correct & (cond == c)][:, l, h].mean()), 4)
-                                for c in CONDITIONS if (correct & (cond == c)).any()}})
+                                for c in conds if (correct & (cond == c)).any()}})
     ranked = sorted(per_head, key=lambda d: -d["score"])
     out = {"model": args.model, "source": args.prompts or f"dev calib prompts ({args.dev} pairs/family, "
                                                          f"N={args.dev_n_records})",
            "method": "fraction of correctly answered calib prompts where the head's top-1 attention at the "
                      "answer position is the target value token (Wu et al. adapted to single-token values)",
-           "threshold": args.threshold, "n_prompts": n, "accuracy": float(correct.mean()),
-           "accuracy_by_condition": {c: float(correct[cond == c].mean()) for c in CONDITIONS if (cond == c).any()},
+           "threshold": args.threshold, "conditions": conds, "half": args.half, "seed": args.seed, "n_prompts": n, "accuracy": float(correct.mean()),
+           "accuracy_by_condition": {c: float(correct[cond == c].mean()) for c in conds if (cond == c).any()},
            "retrieval_heads": [{"layer": d["layer"], "head": d["head"], "score": d["score"]}
                                for d in ranked if d["score"] >= args.threshold],
            "top_50": [{"layer": d["layer"], "head": d["head"], "score": d["score"]} for d in ranked[:50]],
@@ -134,7 +146,7 @@ def main():
         print(f"  L{d['layer']}H{d['head']}: score {d['score']:.3f}  sink {d['argmax_sink']:.2f}  "
               f"distractor {d['argmax_distractor']:.2f}  attn_target {d['attn_target']:.3f}  "
               + "  ".join(f"{c} {d.get('score_' + c, float('nan')):.2f}/{d.get('argmax_sink_' + c, float('nan')):.2f}"
-                          f"/{d.get('argmax_distractor_' + c, float('nan')):.2f}" for c in CONDITIONS))
+                          f"/{d.get('argmax_distractor_' + c, float('nan')):.2f}" for c in conds))
     print(f"wrote {path}")
 
 
