@@ -10,7 +10,7 @@ Outputs:
     head_set.csv        set-average paired high - low change, CI over pairs, per set / family / metric
     vs_random.csv       each set against 1000 size-matched random head sets (rank p, paired CI of the gap)
     per_head.csv        per head (retrieval + needle heads): change, CI, sign-flip p, BH q
-    exp1_<set>.png/pdf  per-head figure (analysis/plots.fig_exp1, raw sink score)
+    exp1_<set>.png/pdf  per-head figure (analysis/plots.fig_exp1, relative sink score)
 
 Metrics: sink_score (raw pre-softmax, the planned measure), sink_rel (= logit of sink_mass, immune to a
 uniform shift of all scores) and sink_mass. All at δ = 0, answer position, value-token convention.
@@ -85,7 +85,7 @@ def main():
     assert set(heads.split) == {"eval"}
     cfg = json.loads((ROOT / "heads" / "results" / args.model / "head_sets.json").read_text())
     sets = {k: [(h["layer"], h["head"]) for h in v] for k, v in cfg["head_sets"].items()}
-    for t in ("sink-parking", "distractor-captured"):
+    for t in sorted(set(cfg["types"].values())):
         members = [(l, h) for l, h in sets["retrieval"] if cfg["types"][f"L{l}H{h}"] == t]
         if members:
             sets[f"retrieval_{t}"] = members
@@ -167,12 +167,12 @@ def main():
 
     for name in ["retrieval", "needle"]:
         sub = hs[[(l, h) in set(sets[name]) for l, h in zip(hs.layer, hs["head"])]]
-        fig = plots.fig_exp1(sub, families)
+        fig = plots.fig_exp1(sub, families, metric="sink_rel")
         fig.savefig(res_dir / f"exp1_{name}.png")
         fig.savefig(res_dir / f"exp1_{name}.pdf")
         plt.close(fig)
 
-    show = hsets[hsets.head_set.isin(["retrieval", "retrieval_sink-parking", "retrieval_distractor-captured", "needle"])]
+    show = hsets[~hsets.head_set.str.startswith("random")]
     print(show[["head_set", "family", "metric", "diff", "lo", "hi", "p_signflip", "n_heads"]].round(4).to_string(index=False))
     print(f"wrote {res_dir}")
 
