@@ -276,10 +276,20 @@ def main():
     args = p.parse_args()
     mark = args.watermark or ("PLACEHOLDER — fake data" if args.placeholder else None)
 
-    data, out = Path(args.data), Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
+    data = Path(args.data)
     results = pd.read_parquet(data / "results.parquet")
     heads = pd.read_parquet(data / "head_stats.parquet") if (data / "head_stats.parquet").exists() else None
+    ppl = pd.read_parquet(data / "ppl.parquet") if (data / "ppl.parquet").exists() else None
+    models = sorted(results.model.unique())
+    # pair_ids repeat across models, so each model is analysed on its own
+    for model in models:
+        pick = lambda df: None if df is None else df[df.model == model]
+        out = Path(args.out) / model if len(models) > 1 else Path(args.out)
+        report(results[results.model == model], pick(heads), pick(ppl), out, args, mark)
+
+
+def report(results, heads, ppl, out, args, mark):
+    out.mkdir(parents=True, exist_ok=True)
     fam = families(results)
 
     def save_csv(df, name):
@@ -320,8 +330,8 @@ def main():
         figs["exp1_heads"] = fig_exp1(shown, fam, args.exp1_metric)
     if patch is not None:
         figs["patch"] = fig_patch(patch)
-    if (data / "ppl.parquet").exists():
-        figs["perplexity"] = fig_ppl(pd.read_parquet(data / "ppl.parquet"))
+    if ppl is not None and len(ppl):
+        figs["perplexity"] = fig_ppl(ppl)
     for name, fig in figs.items():
         watermark(fig, mark)
         fig.savefig(out / f"{name}.png")
