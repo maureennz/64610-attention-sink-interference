@@ -330,6 +330,9 @@ def main():
         path = out_dir / f"{args.split}_N{n_records}.jsonl"
         with open(path, "w") as f:
             for row in rows:
+                # Which tokenizers filtered the word pools: prompts built from different sets hold
+                # different records and must not be mixed or compared across models.
+                row["vocab_models"] = sorted(set(args.vocab_models))
                 f.write(json.dumps(row) + "\n")
         print(f"wrote {len(rows)} prompts to {path}")
 

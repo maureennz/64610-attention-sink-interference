@@ -1,0 +1,208 @@
+{
+  "model": "llama-3.2-1b",
+  "revision": "4e20de362430cd3b72f300e6b0f18e50e7166e08",
+  "band": [
+    0.6,
+    0.85
+  ],
+  "min_gap": 0.1,
+  "recommended_N": {
+    "common": null,
+    "lex": 8,
+    "sem": null
+  },
+  "per_N": {
+    "8": {
+      "lex": {
+        "lex": {
+          "n": 100,
+          "accuracy": 0.75,
+          "candidate_accuracy": 0.76,
+          "intrusion_rate": 0.24,
+          "logit_margin": 1.7272
+        },
+        "low": {
+          "n": 100,
+          "accuracy": 1.0,
+          "candidate_accuracy": 1.0,
+          "intrusion_rate": 0.0,
+          "logit_margin": 7.5751
+        },
+        "nodist": {
+          "n": 100,
+          "accuracy": 1.0,
+          "candidate_accuracy": 1.0,
+          "intrusion_rate": 0.0,
+          "logit_margin": 10.329
+        }
+      },
+      "sem": {
+        "low": {
+          "n": 100,
+          "accuracy": 1.0,
+          "candidate_accuracy": 1.0,
+          "intrusion_rate": 0.0,
+          "logit_margin": 7.217
+        },
+        "nodist": {
+          "n": 100,
+          "accuracy": 1.0,
+          "candidate_accuracy": 1.0,
+          "intrusion_rate": 0.0,
+          "logit_margin": 10.158
+        },
+        "sem": {
+          "n": 100,
+          "accuracy": 1.0,
+          "candidate_accuracy": 1.0,
+          "intrusion_rate": 0.0,
+          "logit_margin": 6.9176
+        }
+      }
+    },
+    "12": {
+      "lex": {
+        "lex": {
+          "n": 100,
+          "accuracy": 0.75,
+          "candidate_accuracy": 0.75,
+          "intrusion_rate": 0.25,
+          "logit_margin": 1.4735
+        },
+        "low": {
+          "n": 100,
+          "accuracy": 1.0,
+          "candidate_accuracy": 1.0,
+          "intrusion_rate": 0.0,
+          "logit_margin": 6.9809
+        },
+        "nodist": {
+          "n": 100,
+          "accuracy": 1.0,
+          "candidate_accuracy": 1.0,
+          "intrusion_rate": 0.0,
+          "logit_margin": 9.9171
+        }
+      },
+      "sem": {
+        "low": {
+          "n": 100,
+          "accuracy": 1.0,
+          "candidate_accuracy": 1.0,
+          "intrusion_rate": 0.0,
+          "logit_margin": 6.713
+        },
+        "nodist": {
+          "n": 100,
+          "accuracy": 1.0,
+          "candidate_accuracy": 1.0,
+          "intrusion_rate": 0.0,
+          "logit_margin": 9.7125
+        },
+        "sem": {
+          "n": 100,
+          "accuracy": 1.0,
+          "candidate_accuracy": 1.0,
+          "intrusion_rate": 0.0,
+          "logit_margin": 6.5319
+        }
+      }
+    },
+    "16": {
+      "lex": {
+        "lex": {
+          "n": 100,
+          "accuracy": 0.66,
+          "candidate_accuracy": 0.66,
+          "intrusion_rate": 0.34,
+          "logit_margin": 0.6656
+        },
+        "low": {
+          "n": 100,
+          "accuracy": 1.0,
+          "candidate_accuracy": 1.0,
+          "intrusion_rate": 0.0,
+          "logit_margin": 6.2414
+        },
+        "nodist": {
+          "n": 100,
+          "accuracy": 1.0,
+          "candidate_accuracy": 1.0,
+          "intrusion_rate": 0.0,
+          "logit_margin": 9.3527
+        }
+      },
+      "sem": {
+        "low": {
+          "n": 100,
+          "accuracy": 0.98,
+          "candidate_accuracy": 0.98,
+          "intrusion_rate": 0.02,
+          "logit_margin": 6.0197
+        },
+        "nodist": {
+          "n": 100,
+          "accuracy": 1.0,
+          "candidate_accuracy": 1.0,
+          "intrusion_rate": 0.0,
+          "logit_margin": 9.0941
+        },
+        "sem": {
+          "n": 100,
+          "accuracy": 0.99,
+          "candidate_accuracy": 0.99,
+          "intrusion_rate": 0.01,
+          "logit_margin": 5.6938
+        }
+      }
+    },
+    "24": {
+      "lex": {
+        "lex": {
+          "n": 100,
+          "accuracy": 0.45,
+          "candidate_accuracy": 0.45,
+          "intrusion_rate": 0.55,
+          "logit_margin": -0.441
+        },
+        "low": {
+          "n": 100,
+          "accuracy": 1.0,
+          "candidate_accuracy": 1.0,
+          "intrusion_rate": 0.0,
+          "logit_margin": 6.1012
+        },
+        "nodist": {
+          "n": 100,
+          "accuracy": 1.0,
+          "candidate_accuracy": 1.0,
+          "intrusion_rate": 0.0,
+          "logit_margin": 9.0172
+        }
+      },
+      "sem": {
+        "low": {
+          "n": 100,
+          "accuracy": 0.99,
+          "candidate_accuracy": 0.99,
+          "intrusion_rate": 0.01,
+          "logit_margin": 5.6244
+        },
+        "nodist": {
+          "n": 100,
+          "accuracy": 1.0,
+          "candidate_accuracy": 1.0,
+          "intrusion_rate": 0.0,
+          "logit_margin": 8.6812
+        },
+        "sem": {
+          "n": 100,
+          "accuracy": 1.0,
+          "candidate_accuracy": 1.0,
+          "intrusion_rate": 0.0,
+          "logit_margin": 5.4332
+        }
+      }
+    }
+  }
+}

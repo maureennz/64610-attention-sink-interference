@@ -17,6 +17,33 @@ By default a word is kept only if it is a single token in **both** models' token
 access to the gated Llama repo; pass `--vocab-models qwen2.5-1.5b` to skip that, but then Qwen and
 Llama prompts will not contain the same records.
 
+### Current prompt sets (2026-11-19)
+
+The Qwen prompts in use, built with a **Qwen-only vocabulary** because Llama access is still pending:
+
+```bash
+python data/generate.py --model qwen2.5-1.5b --vocab-models qwen2.5-1.5b --split eval  --pairs 200 --n-records 8 --lex-share mixed --low-partner matched
+python data/generate.py --model qwen2.5-1.5b --vocab-models qwen2.5-1.5b --split calib --pairs 200 --n-records 8 --lex-share mixed --low-partner matched
+```
+
+- **N = 8** (team choice, from Isabella's calibration run at N ∈ {8, 12}).
+- **`--lex-share mixed`** because with `first` (or `second`) the target's other key word is unique in the list,
+  so the model matches on that word alone and lexical distractors cause no interference
+  (Isabella's calibration grid, `interventions/NOTES.md` on branch `iw-interventions`).
+  `mixed` forces the model to match both words of the key.
+- **`--low-partner matched`** so `low` lists repeat words exactly as much as `lex` lists do; this rules out list
+  repetition as the cause of any lex − low difference.
+- **The `sem` condition still has a unique-modifier shortcut** (its distractors keep their own modifiers). Fixing it
+  needs a generator change; until then, expect little semantic interference.
+- An earlier set used the defaults (`first` / `random`) and gave 97–98% accuracy in every condition. Its Exp 1
+  outputs are kept in `heads/results/qwen2.5-1.5b/exp1_lexfirst-random_N8/` for reference.
+- **Llama-3.2-1B** uses the same settings and N = 8 (calibration: lex 75% vs low 100%; `data/calibration/llama-3.2-1b/`).
+- Filtering the vocabulary with both tokenizers removes no words relative to Qwen alone, so Qwen prompts are the same either way.
+- Each file has 1200 prompts: 200 pairs per family × (low, lex/sem, nodist). Target slots are balanced.
+- Once someone has Llama access, regenerate both splits with the default `--vocab-models` (both tokenizers) and
+  rerun anything computed on these files: the records will change. The `vocab_models` field tells the versions apart.
+  Isabella's calibration prompts were built with both tokenizers, so they don't hold the same records as these.
+
 ## Prompt layout
 
 ```
@@ -73,6 +100,7 @@ Added fields:
 | `record_spans` | `[start, end)` of each record; with `question_start`, everything else after the prefix is filler |
 | `question_start` | first token of `\n\nQuestion:` |
 | `sink_positions` | copied from `heads/results/<model>/sinks.json` |
+| `vocab_models` | tokenizers the word pools were filtered against (`--vocab-models`); prompts with different values hold different records |
 
 Things to know:
 - Feed `tokens` to the model, not `text`. Re-tokenizing `text` is not guaranteed to give the same ids.
