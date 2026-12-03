@@ -76,6 +76,20 @@ position) so the analysis can run on real outputs; it is not the experiment's im
   across heads (`sign_flip_p`, `bh`). `plots.py --exp1-metric` picks the metric in the figure; the CSVs
   cover all three.
 
-`plots.py` writes every figure plus `interaction_table.csv`, `vs_random.csv`, `patch.csv`,
+- Baseline overlap (`baseline_overlap`): how much the δ=0 high and low distributions overlap. The
+  baseline-matched estimate only uses bins with both; `high_covered` in its result says what share of
+  high prompts that is. Low overlap means the matched estimate rests on few prompts.
+- Sink vs output scaling (`vs_output_scale`): paired δ minus `output_scale` at each δ, for Δ(high) and
+  Δ_interaction. Near 0 means the sink only acts as a gain on the heads' output.
+- `interaction_table.csv` repeats the table for `logodds_target` and `correct`.
+
+## Head lists
+
+`head_lists.py` turns `heads/results/<model>/head_sets.json` into plain lists for `interventions/run.py --heads`,
+so Exp 1 and Exp 2 use the same heads (`retrieval`, `needle`; with `--calib-head-stats`, also
+`sink_rising` / `sink_falling` from the sign of each head's calib lex `sink_rel` change). Make layer-matched
+random sets from `retrieval.json` with `interventions/heads.py --n-random 20`.
+
+`plots.py` writes every figure plus `baseline_overlap.csv`, `vs_output_scale.csv`, `interaction_table.csv`, `vs_random.csv`, `patch.csv`,
 `exp1_head_set.csv`, `exp1_per_head.csv`. Primary test: Qwen, retrieval heads, control none, δ = −2,
 Δ_interaction on `logit_margin` for lex; everything else is secondary.

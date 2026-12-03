@@ -250,3 +250,44 @@ def test_sign_flip_and_bh():
 def test_intrusion_rate():
     df = pd.DataFrame({"correct": [True, False, False, False], "intrusion": [False, True, True, False]})
     assert stats.intrusion_rate(df) == pytest.approx(2 / 3)
+
+
+def test_vs_output_scale(fake):
+    r = stats.vs_output_scale(fake[0], "lex", -2.0, b=2000)
+    planted = fake_data.planted_interaction(-2)
+    assert r["interaction_lo"] < planted < r["interaction_hi"]
+    assert abs(r["interaction_scale"]) < 0.3
+
+
+def test_baseline_overlap_and_coverage(fake):
+    results = fake[0]
+    o = stats.baseline_overlap(results, "lex")
+    assert o["mean_low"] > o["mean_high"] and 0 < o["overlap_coef"] < 1
+    far = results.copy()
+    far.loc[far.condition == "low", "logit_margin"] += 100
+    assert stats.baseline_overlap(far, "lex")["overlap_coef"] == 0
+    m = stats.with_baseline(far)
+    m = m[(m.head_set == "retrieval") & (m.control == "none") & (m.delta == -2)]
+    assert stats.matched_interaction(m, "lex", b=50)["high_covered"] < 0.5
+
+
+def test_correct_as_metric(fake):
+    t = stats.interaction_table(fake[0], "correct", b=500)
+    assert t.interaction.between(-1, 1).all()
+
+
+def test_head_lists(tmp_path, monkeypatch):
+    import head_lists
+    hs = {"head_sets": {"retrieval": [{"layer": 1, "head": 2}, {"layer": 0, "head": 3}],
+                        "needle": [{"layer": 5, "head": 0}]}}
+    (tmp_path / "hs.json").write_text(__import__("json").dumps(hs))
+    rows = [{"layer": l, "head": h, "pair_id": p, "condition": c, "high_condition": "lex", "split": "calib",
+             "sink_rel": (1.0 if (l, h) == (1, 2) else -1.0) * (c == "lex") + 0.01 * p}
+            for l, h in [(1, 2), (0, 3)] for p in range(10) for c in ["low", "lex"]]
+    pd.DataFrame(rows).to_parquet(tmp_path / "calib.parquet")
+    monkeypatch.setattr("sys.argv", ["x", str(tmp_path / "hs.json"), "--out", str(tmp_path / "o"),
+                                     "--calib-head-stats", str(tmp_path / "calib.parquet")])
+    head_lists.main()
+    read = lambda n: __import__("json").loads((tmp_path / "o" / f"{n}.json").read_text())
+    assert read("retrieval") == [[0, 3], [1, 2]]
+    assert read("sink_rising") == [[1, 2]] and read("sink_falling") == [[0, 3]]

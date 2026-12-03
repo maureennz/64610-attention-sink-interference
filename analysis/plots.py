@@ -144,8 +144,9 @@ def fig_robustness(results, family_list, delta, head_set="retrieval", control="n
         m = stats.with_baseline(results, metric)
         m = m[(m.head_set == head_set) & (m.control == control) & (m.delta == delta)]
         for ax, family in zip(axes[row], family_list):
+            matched = stats.matched_interaction(m, family, metric, b=500)
             res = [("unadjusted", stats.interaction(m, family, b=2000)),
-                   ("baseline-matched", stats.matched_interaction(m, family, metric, b=500)),
+                   (f"baseline-matched\n({matched['high_covered']:.0%} of high covered)", matched),
                    ("baseline-adjusted", stats.adjusted_interaction(m, family, metric, b=500))]
             y = np.arange(len(res))[::-1]
             for yi, (_, r) in zip(y, res):
@@ -158,6 +159,25 @@ def fig_robustness(results, family_list, delta, head_set="retrieval", control="n
             ax.set_title(f"{family} pairs, {name}", color=INK, fontsize=9)
     fig.supxlabel("Δ_interaction (high − low), 95% CI over pairs", fontsize=9, color=INK)
     fig.suptitle(f"Ceiling/floor robustness at δ = {delta:g}", color=INK)
+    return fig
+
+
+def fig_baseline_overlap(results, family_list, metric="logit_margin", head_set="retrieval"):
+    """δ=0 distributions of high and low prompts; matched comparisons need these to overlap."""
+    b = results[(results.experiment != "patch") & (results.delta == 0) & (results.control == "none")
+                & (results.head_set == head_set)]
+    fig, axes = plt.subplots(1, len(family_list), figsize=(3.6 * len(family_list), 2.8), sharey=True, squeeze=False)
+    for ax, family in zip(axes[0], family_list):
+        g = b[b.high_condition == family]
+        bins = np.linspace(g[metric].min(), g[metric].max(), 31)
+        for cond, label in [("low", "low similarity"), (family, "high similarity")]:
+            ax.hist(g[g.condition == cond][metric], bins, color=COND_STYLE["high" if cond == family else cond][0],
+                    alpha=0.5, label=label)
+        ov = stats.baseline_overlap(results, family, metric, head_set=head_set)
+        ax.set_title(f"{family} pairs (overlap {ov['overlap_coef']:.2f})", color=INK)
+        ax.set_xlabel(f"{metric.replace('_', ' ')} at δ = 0")
+    axes[0][0].set_ylabel("prompts")
+    axes[0][-1].legend(loc="best", fontsize=7)
     return fig
 
 
@@ -267,7 +287,13 @@ def main():
         print(f"wrote {out / name}.csv")
 
     table = stats.interaction_table(results)
-    save_csv(table, "interaction_table")
+    save_csv(pd.concat([table] + [stats.interaction_table(results, m) for m in ("logodds_target", "correct")]),
+             "interaction_table")
+    save_csv(pd.DataFrame([stats.baseline_overlap(results, f) for f in fam]), "baseline_overlap")
+    if (results.control == "output_scale").any():
+        scaled = sorted(d for d in results[results.control == "output_scale"].delta.dropna().unique() if d != 0)
+        save_csv(pd.DataFrame([stats.vs_output_scale(results, f, d) for f in fam for d in scaled]),
+                 "vs_output_scale")
     is_random = results.head_set.str.startswith("random")
     if is_random.any():
         # only the δ values the random sets were run at (they may use a subset of the main grid)
@@ -286,7 +312,8 @@ def main():
 
     figs = {"delta_sweep": fig_delta_sweep(results, fam), "interaction": fig_interaction(table, fam),
             "robustness": fig_robustness(results, fam, args.delta), "intrusion": fig_intrusion(results, fam),
-            "attention_shift": fig_attention_shift(results, fam)}
+            "attention_shift": fig_attention_shift(results, fam),
+            "baseline_overlap": fig_baseline_overlap(results, fam)}
     if heads is not None:
         # head_stats may cover every head (interventions/run.py); plot only the chosen head set
         shown = heads[heads.in_retrieval] if "in_retrieval" in heads else heads
