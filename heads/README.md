@@ -1,6 +1,6 @@
 # heads/ — retrieval heads and attention sinks (Person C)
 
-Finds the retrieval heads and the sink position(s) for each model. Other parts of the project
+Finds the retrieval heads and the sink position(s) for each model. **Full methodology (every setting, for the paper): [`METHODOLOGY.md`](METHODOLOGY.md).** Other parts of the project
 should only need the JSON outputs in `results/<model>/`, never this code.
 
 ## Outputs (committed)
