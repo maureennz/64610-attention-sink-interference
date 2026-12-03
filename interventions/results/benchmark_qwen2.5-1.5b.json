@@ -1,0 +1,111 @@
+{
+ "model": "qwen2.5-1.5b",
+ "gpu": "NVIDIA L40S",
+ "seq_len": 1000,
+ "n_heads_intervened": 16,
+ "throughput": [
+  {
+   "dtype": "float32",
+   "batch": 1,
+   "mode": "plain",
+   "sec_per_batch": 0.14591058095296225,
+   "prompts_per_hour": 24672.64523578688,
+   "peak_mem_gb": 6.848971264
+  },
+  {
+   "dtype": "float32",
+   "batch": 1,
+   "mode": "hooked",
+   "sec_per_batch": 0.13888335227966309,
+   "prompts_per_hour": 25921.033305351415,
+   "peak_mem_gb": 6.848974848
+  },
+  {
+   "dtype": "float32",
+   "batch": 8,
+   "mode": "plain",
+   "sec_per_batch": 1.1866203149159749,
+   "prompts_per_hour": 24270.610942674903,
+   "peak_mem_gb": 11.54807296
+  },
+  {
+   "dtype": "float32",
+   "batch": 8,
+   "mode": "hooked",
+   "sec_per_batch": 1.1926642258961995,
+   "prompts_per_hour": 24147.617891665122,
+   "peak_mem_gb": 11.548076544
+  },
+  {
+   "dtype": "float32",
+   "batch": 32,
+   "mode": "plain",
+   "sec_per_batch": 4.868281443913777,
+   "prompts_per_hour": 23663.381282941355,
+   "peak_mem_gb": 27.656980992
+  },
+  {
+   "dtype": "float32",
+   "batch": 32,
+   "mode": "hooked",
+   "sec_per_batch": 4.922918637593587,
+   "prompts_per_hour": 23400.752374878142,
+   "peak_mem_gb": 27.656984576
+  },
+  {
+   "dtype": "bfloat16",
+   "batch": 1,
+   "mode": "plain",
+   "sec_per_batch": 0.03665908177693685,
+   "prompts_per_hour": 98202.132336682,
+   "peak_mem_gb": 3.425734656
+  },
+  {
+   "dtype": "bfloat16",
+   "batch": 1,
+   "mode": "hooked",
+   "sec_per_batch": 0.03997166951497396,
+   "prompts_per_hour": 90063.78877047876,
+   "peak_mem_gb": 3.42573824
+  },
+  {
+   "dtype": "bfloat16",
+   "batch": 8,
+   "mode": "plain",
+   "sec_per_batch": 0.4765491485595703,
+   "prompts_per_hour": 60434.48002593566,
+   "peak_mem_gb": 5.777270272
+  },
+  {
+   "dtype": "bfloat16",
+   "batch": 8,
+   "mode": "hooked",
+   "sec_per_batch": 0.48094948132832843,
+   "prompts_per_hour": 59881.549139958806,
+   "peak_mem_gb": 5.777273856
+  },
+  {
+   "dtype": "bfloat16",
+   "batch": 32,
+   "mode": "plain",
+   "sec_per_batch": 2.1307878494262695,
+   "prompts_per_hour": 54064.50953388835,
+   "peak_mem_gb": 13.830453248
+  },
+  {
+   "dtype": "bfloat16",
+   "batch": 32,
+   "mode": "hooked",
+   "sec_per_batch": 2.1428188482920327,
+   "prompts_per_hour": 53760.960751218874,
+   "peak_mem_gb": 13.830456832
+  }
+ ],
+ "precision": {
+  "margin_drift_bf16_mean": 0.40095385909080505,
+  "margin_drift_bf16_max": 1.065093994140625,
+  "delta_effect_fp32_mean": 0.15558362007141113,
+  "delta_effect_error_bf16_mean": 0.10937920957803726,
+  "delta_effect_error_bf16_max": 0.3754692077636719
+ }
+}
