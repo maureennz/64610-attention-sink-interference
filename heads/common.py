@@ -10,7 +10,7 @@ from transformer_lens.model_bridge import TransformerBridge
 # Short key -> (Hugging Face ID, pinned revision). Pinning keeps everyone on identical weights.
 MODELS = {
     "qwen2.5-1.5b": ("Qwen/Qwen2.5-1.5B", "8faed761d45a263340a0528343f099c05c9a4323"),
-    "llama-3.2-1b": ("meta-llama/Llama-3.2-1B", None),  # TODO: pin revision when we start the week-4 port
+    "llama-3.2-1b": ("meta-llama/Llama-3.2-1B", "4e20de362430cd3b72f300e6b0f18e50e7166e08"),
 }
 
 RESULTS_DIR = Path(__file__).resolve().parent / "results"
