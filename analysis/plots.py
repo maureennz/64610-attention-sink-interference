@@ -60,20 +60,23 @@ def families(df):
     return sorted(set(df.high_condition))
 
 
-def fig_exp1(heads, family_list):
-    """Per retrieval head: paired sink-score rise from low to high similarity, δ = 0."""
+EXP1_LABEL = {"sink_rel": "relative sink score", "sink_score": "sink score", "sink_mass": "sink mass"}
+
+
+def fig_exp1(heads, family_list, metric="sink_rel"):
+    """Per retrieval head: paired rise in a sink metric from low to high similarity, δ = 0."""
     fig, axes = plt.subplots(1, len(family_list), figsize=(3.4 * len(family_list), 3.2), squeeze=False)
     for ax, family in zip(axes[0], family_list):
-        t = stats.exp1_per_head(heads, family, b=2000).sort_values("diff")
+        t = stats.exp1_per_head(heads, family, metric, b=2000).sort_values("diff")
         y = np.arange(len(t))
         ax.errorbar(t["diff"], y, xerr=[t["diff"] - t.lo, t.hi - t["diff"]],
                     fmt="o", color=BLUE, ecolor=BLUE, elinewidth=1, capsize=0, markersize=3)
         ax.axvline(0, color=MUTED, lw=0.8)
         ax.set_yticks(y)
         ax.set_yticklabels([f"L{l}H{h}" for l, h in zip(t.layer, t["head"])], fontsize=5 if len(t) > 20 else 7)
-        ax.set_xlabel(f"sink score, {family} − low")
+        ax.set_xlabel(f"{EXP1_LABEL.get(metric, metric)}, {family} − low")
         ax.set_title(f"{family} pairs", color=INK)
-    fig.suptitle("Exp 1: does the sink score rise with distractor similarity?", color=INK)
+    fig.suptitle(f"Exp 1: does the {EXP1_LABEL.get(metric, metric)} rise with distractor similarity?", color=INK)
     return fig
 
 
@@ -141,8 +144,9 @@ def fig_robustness(results, family_list, delta, head_set="retrieval", control="n
         m = stats.with_baseline(results, metric)
         m = m[(m.head_set == head_set) & (m.control == control) & (m.delta == delta)]
         for ax, family in zip(axes[row], family_list):
+            matched = stats.matched_interaction(m, family, metric, b=500)
             res = [("unadjusted", stats.interaction(m, family, b=2000)),
-                   ("baseline-matched", stats.matched_interaction(m, family, metric, b=500)),
+                   (f"baseline-matched\n({matched['high_covered']:.0%} of high covered)", matched),
                    ("baseline-adjusted", stats.adjusted_interaction(m, family, metric, b=500))]
             y = np.arange(len(res))[::-1]
             for yi, (_, r) in zip(y, res):
@@ -155,6 +159,25 @@ def fig_robustness(results, family_list, delta, head_set="retrieval", control="n
             ax.set_title(f"{family} pairs, {name}", color=INK, fontsize=9)
     fig.supxlabel("Δ_interaction (high − low), 95% CI over pairs", fontsize=9, color=INK)
     fig.suptitle(f"Ceiling/floor robustness at δ = {delta:g}", color=INK)
+    return fig
+
+
+def fig_baseline_overlap(results, family_list, metric="logit_margin", head_set="retrieval"):
+    """δ=0 distributions of high and low prompts; matched comparisons need these to overlap."""
+    b = results[(results.experiment != "patch") & (results.delta == 0) & (results.control == "none")
+                & (results.head_set == head_set)]
+    fig, axes = plt.subplots(1, len(family_list), figsize=(3.6 * len(family_list), 2.8), sharey=True, squeeze=False)
+    for ax, family in zip(axes[0], family_list):
+        g = b[b.high_condition == family]
+        bins = np.linspace(g[metric].min(), g[metric].max(), 31)
+        for cond, label in [("low", "low similarity"), (family, "high similarity")]:
+            ax.hist(g[g.condition == cond][metric], bins, color=COND_STYLE["high" if cond == family else cond][0],
+                    alpha=0.5, label=label)
+        ov = stats.baseline_overlap(results, family, metric, head_set=head_set)
+        ax.set_title(f"{family} pairs (overlap {ov['overlap_coef']:.2f})", color=INK)
+        ax.set_xlabel(f"{metric.replace('_', ' ')} at δ = 0")
+    axes[0][0].set_ylabel("prompts")
+    axes[0][-1].legend(loc="best", fontsize=7)
     return fig
 
 
@@ -248,6 +271,7 @@ def main():
     p.add_argument("--out", required=True)
     p.add_argument("--delta", type=float, default=-2.0, help="δ for the robustness figure")
     p.add_argument("--placeholder", action="store_true", help="same as --watermark 'PLACEHOLDER — fake data'")
+    p.add_argument("--exp1-metric", default="sink_rel", choices=list(EXP1_LABEL))
     p.add_argument("--watermark", help="text stamped across every figure, e.g. 'PILOT'")
     args = p.parse_args()
     mark = args.watermark or ("PLACEHOLDER — fake data" if args.placeholder else None)
@@ -263,24 +287,37 @@ def main():
         print(f"wrote {out / name}.csv")
 
     table = stats.interaction_table(results)
-    save_csv(table, "interaction_table")
-    sweep = sorted(d for d in results.delta.dropna().unique() if d != 0)
-    if results.head_set.str.startswith("random").any():
+    save_csv(pd.concat([table] + [stats.interaction_table(results, m) for m in ("logodds_target", "correct")]),
+             "interaction_table")
+    save_csv(pd.DataFrame([stats.baseline_overlap(results, f) for f in fam]), "baseline_overlap")
+    if (results.control == "output_scale").any():
+        scaled = sorted(d for d in results[results.control == "output_scale"].delta.dropna().unique() if d != 0)
+        save_csv(pd.DataFrame([stats.vs_output_scale(results, f, d) for f in fam for d in scaled]),
+                 "vs_output_scale")
+    is_random = results.head_set.str.startswith("random")
+    if is_random.any():
+        # only the δ values the random sets were run at (they may use a subset of the main grid)
+        sweep = sorted(d for d in results[is_random].delta.dropna().unique() if d != 0)
         save_csv(pd.DataFrame([stats.vs_random(results, f, d) for f in fam for d in sweep]), "vs_random")
     patch = None
     if (results.experiment == "patch").any():
         patch = pd.DataFrame([stats.patch_effect(results, f) for f in fam])
         save_csv(patch, "patch")
-    exp1 = [stats.exp1_head_set(results, f) for f in fam]
+    exp1_metrics = [m for m in EXP1_LABEL if m in results]
+    exp1 = [stats.exp1_head_set(results, f, m) for f in fam for m in exp1_metrics]
     save_csv(pd.DataFrame(exp1), "exp1_head_set")
     if heads is not None:
-        save_csv(pd.concat([stats.exp1_per_head(heads, f) for f in fam]), "exp1_per_head")
+        save_csv(pd.concat([stats.exp1_per_head(heads, f, m) for f in fam for m in exp1_metrics if m in heads]),
+                 "exp1_per_head")
 
     figs = {"delta_sweep": fig_delta_sweep(results, fam), "interaction": fig_interaction(table, fam),
             "robustness": fig_robustness(results, fam, args.delta), "intrusion": fig_intrusion(results, fam),
-            "attention_shift": fig_attention_shift(results, fam)}
+            "attention_shift": fig_attention_shift(results, fam),
+            "baseline_overlap": fig_baseline_overlap(results, fam)}
     if heads is not None:
-        figs["exp1_heads"] = fig_exp1(heads, fam)
+        # head_stats may cover every head (interventions/run.py); plot only the chosen head set
+        shown = heads[heads.in_retrieval] if "in_retrieval" in heads else heads
+        figs["exp1_heads"] = fig_exp1(shown, fam, args.exp1_metric)
     if patch is not None:
         figs["patch"] = fig_patch(patch)
     if (data / "ppl.parquet").exists():

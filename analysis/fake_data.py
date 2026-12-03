@@ -59,6 +59,7 @@ def make(pairs=100, n_records=16, n_random=3, n_heads=12, seed=0):
                                      "intrusion": bool(not correct and margin < 0),
                                      "sink_mass": float(1 / (1 + np.exp(-(sink0 + d - 8)))),
                                      "sink_score": sink0 + (d if active else 0),
+                                     "sink_rel": sink0 + d - 8,
                                      "qk_margin": np.nan if cond == "nodist" else margin / 3 + rng.normal(0, 0.3),
                                      "attn_target": 0.17, "attn_distractors": 0.1, "attn_punct": 0.03,
                                      "attn_filler": 0.2, "attn_other": 0.35,
@@ -68,7 +69,8 @@ def make(pairs=100, n_records=16, n_random=3, n_heads=12, seed=0):
                     rise = 0.8 if h < n_heads // 2 else (-0.4 if h >= n_heads - 2 else 0.0)
                     heads.append({**ident, "experiment": "exp1", "head_set": "retrieval", "control": "none",
                                   "intervened_pos": 0, "delta": 0.0, "layer": 14 + h // 4, "head": h % 4,
-                                  "sink_score": 6 + rise * (kind == "high") + rng.normal(0, 0.6),
+                                  "sink_score": (sc := 6 + rise * (kind == "high") + rng.normal(0, 0.6)),
+                                  "sink_rel": sc - 8,
                                   "sink_mass": 0.15, "qk_margin": np.nan if cond == "nodist" else 1.0,
                                   "attn_target": 0.17, "git_commit": "fake", "timestamp": stamp})
     results = pd.DataFrame(rows)
