@@ -37,6 +37,8 @@ python data/generate.py --model qwen2.5-1.5b --vocab-models qwen2.5-1.5b --split
   needs a generator change; until then, expect little semantic interference.
 - An earlier set used the defaults (`first` / `random`) and gave 97–98% accuracy in every condition. Its Exp 1
   outputs are kept in `heads/results/qwen2.5-1.5b/exp1_lexfirst-random_N8/` for reference.
+- **Llama-3.2-1B** uses the same settings and N = 8 (calibration: lex 75% vs low 100%; `data/calibration/llama-3.2-1b/`).
+- Filtering the vocabulary with both tokenizers removes no words relative to Qwen alone, so Qwen prompts are the same either way.
 - Each file has 1200 prompts: 200 pairs per family × (low, lex/sem, nodist). Target slots are balanced.
 - Once someone has Llama access, regenerate both splits with the default `--vocab-models` (both tokenizers) and
   rerun anything computed on these files: the records will change. The `vocab_models` field tells the versions apart.

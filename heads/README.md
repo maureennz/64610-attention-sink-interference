@@ -96,7 +96,8 @@ is kept in `results/qwen2.5-1.5b/exp1_lexfirst-random_N8/`.
   shortcut (see `data/README.md`).
 - **22 heads pass the selection rule**, the same core as before plus L25H4 and L27H2; 11 of the 41 needle heads score below 0.1.
 - **On average, the sink does not rise under lexical interference; it falls slightly.** Retrieval-set `sink_rel` changes by
-  −0.12 [−0.13, −0.06], and `sink_mass` by −0.008. That's within the range of size-matched random head sets (rank p = 0.056).
+  −0.12 [−0.16, −0.09], and `sink_mass` by −0.008 [−0.011, −0.005]. That's more than the average random head set
+  (gap −0.09 [−0.13, −0.06]), but 5.6% of size-matched random sets fall at least as much (rank p = 0.056).
   The needle set falls more than random sets (p = 0.001).
 - **Heads split by direction, and the split replicates.** On eval, 15 of 22 retrieval heads lower their sink weight
   significantly; most strongly L19H3 (−0.82), L20H3 and L23H1. These heads shift attention to distractor values.
@@ -107,8 +108,32 @@ is kept in `results/qwen2.5-1.5b/exp1_lexfirst-random_N8/`.
   pooled over lex and sem calib pairs) labels all 22 heads distractor-captured, so the type split is empty.
   A rule based on the direction of the calib lex `sink_rel` change would give the 5 rising heads above.
   It still uses calib data only, but it would be a change made after seeing these results and must be reported as such.
-- **Semantic:** `sink_rel` falls (−0.086 [−0.10, −0.05], below random sets, p = 0.001), but there is little behavioral
+- **Semantic:** `sink_rel` falls (−0.086 [−0.11, −0.06], below random sets, p = 0.001), but there is little behavioral
   interference to explain.
 - **Raw `sink_score` is unreliable as a set average.** Some random heads move by more than 1 logit, so raw-score
   comparisons against random sets are uninformative (rank p 0.48–0.60). Use `sink_rel`. The figures (`exp1_*.png`) still
   plot raw `sink_score`.
+
+## Shared head-selection rule and Llama (2026-12-03)
+
+Agreed rule (with Isabella): a head is selected if, on the N = 8 calibration prompts (`mixed` + `matched`),
+using only `low` and `nodist` prompts the model answers correctly, its strongest attention at the answer position falls on
+the target value in more than 50% of prompts. The set must also pass Isabella's masking test against 20 random head sets.
+Scores come from `interventions/select_heads.py --conditions low nodist --threshold 0.5` (branch `iw-interventions`)
+on 100 calib pairs, plus `--half 0/1` for stability. The outputs are copied to `results/<model>/head_scores/`.
+
+| | Qwen2.5-1.5B | Llama-3.2-1B |
+|---|---|---|
+| sink | position 0 (median mass 0.34) | position 0, `<|begin_of_text|>` (median mass 0.55) |
+| calibration at N = 8 (lex / low) | 71% / 99% | 75% / 100% (`data/calibration/llama-3.2-1b/`) |
+| heads selected (> 0.5) | 23 | 10 |
+| selected in both random halves | 22 (borderline: L20H9, L14H4, L27H0) | 9 (borderline: L15H12) |
+| split-half rank correlation of scores | 0.93 | 0.96 |
+| needle-task heads (≥ 0.1) scoring < 0.1 here | 11 of 41 | 16 of 40 |
+
+- Qwen's 23 = the earlier 22 (`head_sets.json`) plus L20H9 (score 0.5025). Versus Isabella's earlier 16 (N = 16, low + lex + sem):
+  15 shared; L19H4 drops (0.27 here).
+- Llama's heads: L12H13, L12H15, L10H23, L12H2, L10H1, L13H31, L14H22, L10H20, L15H12, L10H14. A top-16 cut would reach scores of 0.29,
+  so a fixed head count doesn't work across models.
+- Filtering the vocabulary with Llama's tokenizer removes no words, so Qwen prompts are identical with the Qwen-only and the shared vocabulary.
+- Llama's revision is pinned in `common.py` (`4e20de36…`).
