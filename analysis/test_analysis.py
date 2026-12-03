@@ -84,6 +84,18 @@ def test_two_sink_positions_act_as_one():
     assert avg["sink_mass"] == pytest.approx(p[:2].sum())
 
 
+def test_sink_rel_is_logit_of_mass_and_shift_invariant():
+    prompt = toy_prompt()
+    masks = metrics.region_masks(prompt, [8], 3)
+    scores = np.random.default_rng(0).normal(size=(3, 14))
+    avg, heads = metrics.attention_metrics(scores, prompt, masks)
+    for h in heads:
+        assert h["sink_rel"] == pytest.approx(np.log(h["sink_mass"] / (1 - h["sink_mass"])))
+    shifted, _ = metrics.attention_metrics(scores + 5.0, prompt, masks)
+    assert shifted["sink_rel"] == pytest.approx(avg["sink_rel"])
+    assert shifted["sink_score"] == pytest.approx(avg["sink_score"] + 5.0)
+
+
 # --- the score capture and δ hook, against unmodified HF attention ------------------------------
 
 @pytest.fixture(scope="module")
@@ -227,6 +239,69 @@ def test_exp1(fake):
     assert s["lo"] < 0.5 < s["hi"]
 
 
+def test_sign_flip_and_bh():
+    rng = np.random.default_rng(0)
+    assert stats.sign_flip_p(rng.normal(1, 1, 50), b=2000) < 0.01
+    assert stats.sign_flip_p(rng.normal(0, 1, 50), b=2000) > 0.05
+    # hand-computed BH: p sorted [.01, .02, .03, .5] -> q [.04, .04, .04, .5]
+    assert stats.bh([0.03, 0.5, 0.01, 0.02]) == pytest.approx([0.04, 0.5, 0.04, 0.04])
+
+
 def test_intrusion_rate():
     df = pd.DataFrame({"correct": [True, False, False, False], "intrusion": [False, True, True, False]})
     assert stats.intrusion_rate(df) == pytest.approx(2 / 3)
+
+
+def test_vs_output_scale(fake):
+    r = stats.vs_output_scale(fake[0], "lex", -2.0, b=2000)
+    planted = fake_data.planted_interaction(-2)
+    assert r["interaction_lo"] < planted < r["interaction_hi"]
+    assert abs(r["interaction_scale"]) < 0.3
+
+
+def test_baseline_overlap_and_coverage(fake):
+    results = fake[0]
+    o = stats.baseline_overlap(results, "lex")
+    assert o["mean_low"] > o["mean_high"] and 0 < o["overlap_coef"] < 1
+    far = results.copy()
+    far.loc[far.condition == "low", "logit_margin"] += 100
+    assert stats.baseline_overlap(far, "lex")["overlap_coef"] == 0
+    m = stats.with_baseline(far)
+    m = m[(m.head_set == "retrieval") & (m.control == "none") & (m.delta == -2)]
+    assert stats.matched_interaction(m, "lex", b=50)["high_covered"] < 0.5
+
+
+def test_correct_as_metric(fake):
+    t = stats.interaction_table(fake[0], "correct", b=500)
+    assert t.interaction.between(-1, 1).all()
+
+
+def test_head_lists(tmp_path, monkeypatch):
+    import head_lists
+    hs = {"head_sets": {"retrieval": [{"layer": 1, "head": 2}, {"layer": 0, "head": 3}],
+                        "needle": [{"layer": 5, "head": 0}]}}
+    (tmp_path / "hs.json").write_text(__import__("json").dumps(hs))
+    rows = [{"layer": l, "head": h, "pair_id": p, "condition": c, "high_condition": "lex", "split": "calib",
+             "sink_rel": (1.0 if (l, h) == (1, 2) else -1.0) * (c == "lex") + 0.01 * p}
+            for l, h in [(1, 2), (0, 3)] for p in range(10) for c in ["low", "lex"]]
+    pd.DataFrame(rows).to_parquet(tmp_path / "calib.parquet")
+    monkeypatch.setattr("sys.argv", ["x", str(tmp_path / "hs.json"), "--out", str(tmp_path / "o"),
+                                     "--calib-head-stats", str(tmp_path / "calib.parquet")])
+    head_lists.main()
+    read = lambda n: __import__("json").loads((tmp_path / "o" / f"{n}.json").read_text())
+    assert read("retrieval") == [[0, 3], [1, 2]]
+    assert read("sink_rising") == [[1, 2]] and read("sink_falling") == [[0, 3]]
+
+
+def test_plots_split_by_model(tmp_path, monkeypatch):
+    import plots
+    results, heads, ppl = fake_data.make(pairs=20)
+    other = [d.assign(model="llama-3.2-1b") for d in (results, heads, ppl)]
+    for name, a, b in zip(["results", "head_stats", "ppl"], (results, heads, ppl), other):
+        pd.concat([a, b]).to_parquet(tmp_path / f"{name}.parquet")
+    monkeypatch.setattr("sys.argv", ["x", "--data", str(tmp_path), "--out", str(tmp_path / "figs")])
+    monkeypatch.setattr(stats, "B", 200)
+    plots.main()
+    for model in ["qwen2.5-1.5b", "llama-3.2-1b"]:
+        t = pd.read_csv(tmp_path / "figs" / model / "interaction_table.csv")
+        assert set(t.model) == {model} and (t.n_pairs == 20).all()

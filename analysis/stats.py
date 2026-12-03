@@ -15,7 +15,7 @@ def with_baseline(df, metric="logit_margin", delta=None):
     m = mod.merge(base, on=PROMPT + CONFIG, suffixes=("", "_0"), validate="many_to_one")
     if len(m) < len(mod):
         raise ValueError(f"{len(mod) - len(m)} rows have no δ=0 baseline with the same config")
-    return m.assign(Delta=m[metric] - m[f"{metric}_0"])
+    return m.assign(Delta=m[metric].astype(float) - m[f"{metric}_0"].astype(float))
 
 
 def _resample(pair_ids, b, rng):
@@ -63,12 +63,32 @@ def matched_interaction(m, family, metric="logit_margin", n_bins=5, b=2_000, see
         return float(((g[("mean", True)] - g[("mean", False)]) * w).sum() / w.sum())
 
     est = stat(sub)
+    both = sub.groupby("bin").high.agg(lambda h: h.any() and not h.all())
+    covered = float(sub[sub.high].bin.map(both).mean())
     rng = np.random.default_rng(seed)
     ids, idx = _resample(sub.pair_id, b, rng)
     by_pair = {p: g for p, g in sub.groupby("pair_id")}
     boots = np.array([stat(pd.concat([by_pair[ids[i]] for i in row])) for row in idx])
     lo, hi = np.nanquantile(boots, [alpha / 2, 1 - alpha / 2])
-    return {"estimate": est, "lo": float(lo), "hi": float(hi), "n_pairs": len(ids), "boots": boots}
+    return {"estimate": est, "lo": float(lo), "hi": float(hi), "n_pairs": len(ids), "boots": boots,
+            "high_covered": covered}
+
+
+def baseline_overlap(df, family, metric="logit_margin", n_bins=5, head_set="retrieval"):
+    """How much the δ=0 high and low baselines overlap; matched_interaction is only as good as this."""
+    b = df[(df.experiment != "patch") & (df.delta == 0) & (df.control == "none") & (df.head_set == head_set)
+           & (df.high_condition == family) & df.condition.isin(["low", family])]
+    hi, lo = b[b.condition == family][metric], b[b.condition == "low"][metric]
+    edges = np.unique(np.quantile(b[metric], np.linspace(0, 1, n_bins + 1)))
+    counts = [np.histogram(x, edges)[0] for x in (hi, lo)]
+    grid = np.linspace(b[metric].min(), b[metric].max(), 51)
+    ph, pl = (np.histogram(x, grid)[0] / len(x) for x in (hi, lo))
+    return {"family": family, "metric": metric, "mean_high": float(hi.mean()), "mean_low": float(lo.mean()),
+            "low_in_high_range": float(lo.between(*hi.quantile([0.05, 0.95])).mean()),
+            "high_in_low_range": float(hi.between(*lo.quantile([0.05, 0.95])).mean()),
+            "overlap_coef": float(np.minimum(ph, pl).sum()),
+            "min_low_per_bin": int(counts[1].min()), "min_high_per_bin": int(counts[0].min()),
+            "n_high": len(hi), "n_low": len(lo)}
 
 
 def adjusted_interaction(m, family, metric="logit_margin", b=2_000, seed=0, alpha=0.05):
@@ -197,19 +217,44 @@ def patch_effect(df, family, metric="logit_margin", head_set="retrieval", b=B, s
     return out
 
 
-def exp1_per_head(heads, family, metric="sink_score", b=B, seed=0):
-    """Per head: paired mean of metric(high) − metric(low) at δ=0, with CI over pairs."""
+def sign_flip_p(x, b=B, seed=0):
+    """Two-sided paired sign-flip test of mean(x) = 0."""
+    x = np.asarray(x, float)
+    signs = np.random.default_rng(seed).choice([-1.0, 1.0], size=(b, len(x)))
+    null = np.abs((signs * x).mean(1))
+    return float((1 + (null >= abs(x.mean())).sum()) / (1 + b))
+
+
+def bh(p):
+    """Benjamini–Hochberg q-values."""
+    p = np.asarray(p, float)
+    order = np.argsort(p)
+    q = p[order] * len(p) / np.arange(1, len(p) + 1)
+    q = np.minimum.accumulate(q[::-1])[::-1]
+    out = np.empty_like(q)
+    out[order] = np.minimum(q, 1)
+    return out
+
+
+def exp1_per_head(heads, family, metric="sink_rel", b=B, seed=0):
+    """Per head: paired mean of metric(high) − metric(low) at δ=0, with CI over pairs,
+    sign-flip p-value, and BH q-value across heads."""
     sub = heads[(heads.high_condition == family) & heads.condition.isin(["low", family]) & (heads.delta == 0)]
     rows = []
     for (layer, head), g in sub.groupby(["layer", "head"]):
         w = g.pivot_table(index="pair_id", columns="condition", values=metric).dropna()
-        r = bootstrap_mean((w[family] - w["low"]).to_numpy(), w.index.to_numpy(), b, seed)
+        d = (w[family] - w["low"]).to_numpy()
+        r = bootstrap_mean(d, w.index.to_numpy(), b, seed)
         rows.append({"family": family, "layer": layer, "head": head, "metric": metric,
-                     "diff": r["estimate"], "lo": r["lo"], "hi": r["hi"], "n_pairs": r["n_pairs"]})
-    return pd.DataFrame(rows)
+                     "diff": r["estimate"], "lo": r["lo"], "hi": r["hi"], "n_pairs": r["n_pairs"],
+                     "p_signflip": sign_flip_p(d, b, seed)})
+    out = pd.DataFrame(rows)
+    if len(out):
+        out["q_bh"] = bh(out.p_signflip)
+    return out
 
 
-def exp1_head_set(results, family, metric="sink_score", head_set="retrieval", b=B, seed=0):
+def exp1_head_set(results, family, metric="sink_rel", head_set="retrieval", b=B, seed=0):
     """Head-set average of metric(high) − metric(low) at δ=0, paired on pair_id."""
     sub = results[(results.experiment != "patch") & (results.delta == 0) & (results.control == "none")
                   & (results.head_set == head_set) & (results.high_condition == family)]
@@ -217,3 +262,26 @@ def exp1_head_set(results, family, metric="sink_score", head_set="retrieval", b=
     r = bootstrap_mean((w[family] - w["low"]).to_numpy(), w.index.to_numpy(), b, seed)
     return {"family": family, "head_set": head_set, "metric": metric, "diff": r["estimate"],
             "lo": r["lo"], "hi": r["hi"], "n_pairs": r["n_pairs"]}
+
+
+def vs_output_scale(df, family, delta, metric="logit_margin", head_set="retrieval", b=B, seed=0):
+    """Does moving the sink do more than rescaling the heads' output by the same factor?
+
+    Paired on pair_id: sink intervention (control none) minus output_scale, for Δ on high prompts
+    and for Δ_interaction. Near 0 means the sink acts as a gain on the heads' output.
+    """
+    m = with_baseline(df, metric, delta)
+    m = m[(m.head_set == head_set) & (m.high_condition == family)]
+    by = {c: m[m.control == c] for c in ("none", "output_scale")}
+    if any(g.empty for g in by.values()):
+        raise ValueError(f"need control none and output_scale for {head_set} at δ={delta}")
+    high = {c: g[g.condition == family].set_index("pair_id").Delta for c, g in by.items()}
+    inter = {c: _pair_diff(g, family) for c, g in by.items()}
+    out = {"family": family, "delta": delta, "metric": metric, "head_set": head_set}
+    for name, d in [("high", high), ("interaction", inter)]:
+        diff = (d["none"] - d["output_scale"]).dropna()
+        r = bootstrap_mean(diff.to_numpy(), diff.index.to_numpy(), b, seed)
+        out.update({f"{name}_sink": float(d["none"].mean()), f"{name}_scale": float(d["output_scale"].mean()),
+                    f"{name}_diff": r["estimate"], f"{name}_lo": r["lo"], f"{name}_hi": r["hi"]})
+    out["n_pairs"] = r["n_pairs"]
+    return out

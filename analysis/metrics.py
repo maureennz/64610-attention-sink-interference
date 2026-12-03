@@ -105,6 +105,8 @@ def attention_metrics(scores, prompt, masks):
         "sink_mass": p[:, sink].sum(-1),
         # several sink positions act as one merged key: logsumexp of their scores
         "sink_score": np.logaddexp.reduce(s[:, sink], axis=-1),
+        # logit of sink_mass; unlike sink_score, unchanged when every score at the query shifts equally
+        "sink_rel": np.logaddexp.reduce(s[:, sink], axis=-1) - np.logaddexp.reduce(s[:, ~sink], axis=-1),
         "qk_margin": (s[:, values[t]] - s[:, others].max(-1)) if others else np.full(len(s), np.nan),
         "attn_target": p[:, masks["target"]].sum(-1),
         "attn_distractors": p[:, masks["distractors"]].sum(-1),
