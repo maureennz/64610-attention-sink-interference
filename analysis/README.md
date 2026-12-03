@@ -85,10 +85,11 @@ position) so the analysis can run on real outputs; it is not the experiment's im
 
 ## Head lists
 
-`head_lists.py` turns `heads/results/<model>/head_sets.json` into plain lists for `interventions/run.py --heads`,
-so Exp 1 and Exp 2 use the same heads (`retrieval`, `needle`; with `--calib-head-stats`, also
-`sink_rising` / `sink_falling` from the sign of each head's calib lex `sink_rel` change). Make layer-matched
-random sets from `retrieval.json` with `interventions/heads.py --n-random 20`.
+`head_lists.py` turns the agreed head selection (`heads/results/<model>/head_scores/scores_low_nodist.json`,
+plus `--needle retrieval_scores.json`) into plain lists for `interventions/run.py --heads`, so Exp 1 and Exp 2 use the
+same heads. Committed: `head_lists/qwen2.5-1.5b/` (23 retrieval, 41 needle) and `head_lists/llama-3.2-1b/` (10, 40).
+With `--calib-head-stats` it also writes `sink_rising` / `sink_falling` (sign of each head's calib lex `sink_rel`
+change). Make layer-matched random sets from `retrieval.json` with `interventions/heads.py --n-random 20`.
 
 `plots.py` writes every figure plus `baseline_overlap.csv`, `vs_output_scale.csv`, `interaction_table.csv`, `vs_random.csv`, `patch.csv`,
 `exp1_head_set.csv`, `exp1_per_head.csv`. Primary test: Qwen, retrieval heads, control none, δ = −2,
