@@ -1,0 +1,6 @@
+drafts/
+paper/
+NOTES.md
+PLAN.md
+__pycache__/
+.pytest_cache/

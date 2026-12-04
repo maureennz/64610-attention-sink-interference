@@ -1,0 +1,101 @@
+{
+ "model": "qwen2.5-1.5b",
+ "rule": "low-similarity calib prompts (N=8, mixed+matched+sem-share-modifier), copy score > 0.5, passes masking vs 20 random sets",
+ "heads": [
+  {
+   "layer": 19,
+   "head": 3,
+   "score": 0.9899
+  },
+  {
+   "layer": 23,
+   "head": 8,
+   "score": 0.9849
+  },
+  {
+   "layer": 19,
+   "head": 1,
+   "score": 0.9799
+  },
+  {
+   "layer": 22,
+   "head": 7,
+   "score": 0.9749
+  },
+  {
+   "layer": 19,
+   "head": 5,
+   "score": 0.8844
+  },
+  {
+   "layer": 27,
+   "head": 6,
+   "score": 0.804
+  },
+  {
+   "layer": 21,
+   "head": 6,
+   "score": 0.794
+  },
+  {
+   "layer": 20,
+   "head": 3,
+   "score": 0.7789
+  },
+  {
+   "layer": 23,
+   "head": 1,
+   "score": 0.7688
+  },
+  {
+   "layer": 21,
+   "head": 11,
+   "score": 0.7487
+  },
+  {
+   "layer": 27,
+   "head": 8,
+   "score": 0.6935
+  },
+  {
+   "layer": 21,
+   "head": 8,
+   "score": 0.608
+  },
+  {
+   "layer": 20,
+   "head": 2,
+   "score": 0.5678
+  },
+  {
+   "layer": 20,
+   "head": 5,
+   "score": 0.5678
+  },
+  {
+   "layer": 18,
+   "head": 1,
+   "score": 0.5477
+  },
+  {
+   "layer": 20,
+   "head": 4,
+   "score": 0.5327
+  },
+  {
+   "layer": 27,
+   "head": 7,
+   "score": 0.5276
+  },
+  {
+   "layer": 19,
+   "head": 4,
+   "score": 0.5226
+  }
+ ],
+ "borderline": [
+  "L18H1",
+  "L27H7",
+  "L19H4"
+ ]
+}
