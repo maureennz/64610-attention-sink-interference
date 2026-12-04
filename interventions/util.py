@@ -39,7 +39,8 @@ def load_heads(path_or_key, top=None):
     """Head list [(layer, head)] from a JSON file.
 
     Accepts heads/results/<model>/retrieval_scores.json (uses `retrieval_heads`, or `top_50`[:top]
-    if top is given) or a plain JSON list of [layer, head] / {"layer", "head"}.
+    if top is given), a head-set file with a `heads` list (interventions/head_sets/<model>_final.json),
+    or a plain JSON list of [layer, head] / {"layer", "head"}.
     """
     path = Path(path_or_key)
     if not path.exists() and (ROOT / path).exists():  # relative to the repo root (jobs run from interventions/)
@@ -47,7 +48,9 @@ def load_heads(path_or_key, top=None):
     if not path.exists():
         path = ROOT / "heads" / "results" / str(path_or_key) / "retrieval_scores.json"
     obj = json.loads(path.read_text())
-    if isinstance(obj, dict):
+    if isinstance(obj, dict) and "heads" in obj:
+        items = obj["heads"]
+    elif isinstance(obj, dict):
         items = obj["top_50"][:top] if top else obj["retrieval_heads"]
     else:
         items = obj
