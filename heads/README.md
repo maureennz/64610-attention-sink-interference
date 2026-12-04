@@ -87,6 +87,11 @@ On 2026-11-19 jobs on node3006, node3511 and node4200 hung in filesystem I/O bef
 
 ### Results: Qwen2.5-1.5B, N = 8, `--lex-share mixed --low-partner matched`, eval split (2026-11-19)
 
+> **Superseded (2026-12-04).** Final results use the final head sets (Qwen 18, Llama 14) on prompts with
+> `--sem-share-modifier`; see `results/<model>/exp1/` and the section below. Relative sink score, eval, high − low:
+> Qwen lex −0.149 [−0.189, −0.109], sem −0.114 [−0.148, −0.078]; Llama lex +0.055 [+0.017, +0.093],
+> sem −0.055 [−0.077, −0.032]. The numbers below are from the earlier 22-head set and older sem prompts.
+
 Full tables are in `results/qwen2.5-1.5b/exp1/`. Changes are paired high − low means, 200 pairs per family, 95% CIs over pairs.
 An earlier run on the default prompts (`first` / `random`), which gave 97–98% accuracy and no interference,
 is kept in `results/qwen2.5-1.5b/exp1_lexfirst-random_N8/`.
@@ -114,26 +119,33 @@ is kept in `results/qwen2.5-1.5b/exp1_lexfirst-random_N8/`.
   comparisons against random sets are uninformative (rank p 0.48–0.60). Use `sink_rel`. The figures (`exp1_*.png`) still
   plot raw `sink_score`.
 
-## Shared head-selection rule and Llama (2026-12-03)
+## Shared head-selection rule and Llama (final, 2026-12-04)
 
-Agreed rule (with Isabella): a head is selected if, on the N = 8 calibration prompts (`mixed` + `matched`),
-using only `low` and `nodist` prompts the model answers correctly, its strongest attention at the answer position falls on
-the target value in more than 50% of prompts. The set must also pass Isabella's masking test against 20 random head sets.
-Scores come from `interventions/select_heads.py --conditions low nodist --threshold 0.5` (branch `iw-interventions`)
-on 100 calib pairs, plus `--half 0/1` for stability. The outputs are copied to `results/<model>/head_scores/`.
+Final rule (agreed with Isabella): a head is selected if, on the N = 8 calibration prompts (`mixed` + `matched` +
+`--sem-share-modifier`), using only the `low` prompts the model answers correctly, its strongest attention at the answer
+position falls on the target value in more than 50% of prompts. The set must also pass Isabella's masking test: zeroing it
+hurts retrieval more than 20 layer-matched random head sets. The final lists are `interventions/head_sets/<model>_final.json`.
+
+No-distractor prompts were dropped from the rule (the 2026-12-03 version used `low` + `nodist`, giving 23 Qwen / 10 Llama
+heads): with a single record in the context they admit heads that find the record rather than copy the answer (e.g. Qwen L14H3).
 
 | | Qwen2.5-1.5B | Llama-3.2-1B |
 |---|---|---|
 | sink | position 0 (median mass 0.34) | position 0, `<|begin_of_text|>` (median mass 0.55) |
 | calibration at N = 8 (lex / low) | 71% / 99% | 75% / 100% (`data/calibration/llama-3.2-1b/`) |
-| heads selected (> 0.5) | 23 | 10 |
-| selected in both random halves | 22 (borderline: L20H9, L14H4, L27H0) | 9 (borderline: L15H12) |
-| split-half rank correlation of scores | 0.93 | 0.96 |
-| needle-task heads (≥ 0.1) scoring < 0.1 here | 11 of 41 | 16 of 40 |
+| final heads | 18 (borderline: L18H1, L27H7, L19H4) | 14 |
+| needle-task heads (≥ 0.1) | 41 | 40 |
 
-- Qwen's 23 = the earlier 22 (`head_sets.json`) plus L20H9 (score 0.5025). Versus Isabella's earlier 16 (N = 16, low + lex + sem):
-  15 shared; L19H4 drops (0.27 here).
-- Llama's heads: L12H13, L12H15, L10H23, L12H2, L10H1, L13H31, L14H22, L10H20, L15H12, L10H14. A top-16 cut would reach scores of 0.29,
-  so a fixed head count doesn't work across models.
+- Qwen: L18H1 L19H1 L19H3 L19H4 L19H5 L20H2 L20H3 L20H4 L20H5 L21H6 L21H8 L21H11 L22H7 L23H1 L23H8 L27H6 L27H7 L27H8.
+- Llama: L10H1 L10H13 L10H14 L10H20 L10H23 L11H4 L11H14 L11H22 L12H2 L12H13 L12H15 L13H31 L14H22 L15H12.
+- Exp 1 with the final sets (prompts regenerated with `--sem-share-modifier`; the head file is the third argument):
+
+  ```bash
+  sbatch heads/run_exp1.sbatch qwen2.5-1.5b 8 interventions/head_sets/qwen2.5-1.5b_final.json
+  sbatch heads/run_exp1.sbatch llama-3.2-1b 8 interventions/head_sets/llama-3.2-1b_final.json
+  ```
+
+  Without the third argument `select_heads.py` falls back to the older rule. The log should print `18 retrieval heads` /
+  `14 retrieval heads`, and `rule` in `results/<model>/head_sets.json` should start with `fixed set from interventions/head_sets/`.
 - Filtering the vocabulary with Llama's tokenizer removes no words, so Qwen prompts are identical with the Qwen-only and the shared vocabulary.
 - Llama's revision is pinned in `common.py` (`4e20de36…`).
