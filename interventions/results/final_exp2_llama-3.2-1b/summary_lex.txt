@@ -1,0 +1,92 @@
+### interventions/results/final_exp2_llama-3.2-1b: 149200 rows, 400 pairs, head sets ['random_0', 'random_1', 'random_10', 'random_11', 'random_12', 'random_13', 'random_14', 'random_15', 'random_16', 'random_17', 'random_18', 'random_19', 'random_2', 'random_3', 'random_4', 'random_5', 'random_6', 'random_7', 'random_8', 'random_9', 'retrieval']
+
+## Baseline (δ = 0)
+                            n    acc  margin  sink_mass  attn_target
+high_condition condition                                            
+lex            lex        200  0.755   1.569      0.174        0.232
+               low        200  1.000   7.084      0.166        0.467
+               nodist     200  1.000  10.219      0.199        0.477
+sem            low        200  0.995   6.695      0.158        0.480
+               nodist     200  1.000  10.494      0.198        0.489
+               sem        200  0.990   6.111      0.153        0.463
+
+## δ sweep, retrieval heads, logit margin (lex family): Δ low / Δ high / Δ nodist, Δ_interaction [95% CI]
+  δ= -inf: Δ -0.024 / +0.073 / -0.399   interaction +0.096 [+0.025, +0.169]
+  δ=   -4: Δ -0.011 / +0.074 / -0.376   interaction +0.085 [+0.015, +0.155]
+  δ=   -2: Δ +0.042 / +0.072 / -0.262   interaction +0.031 [-0.025, +0.087]
+  δ=   -1: Δ +0.069 / +0.058 / -0.131   interaction -0.011 [-0.047, +0.024]
+  δ= -0.5: Δ +0.056 / +0.037 / -0.060   interaction -0.019 [-0.039, +0.001]
+  δ= +0.5: Δ -0.115 / -0.060 / +0.035   interaction +0.055 [+0.030, +0.081]
+  δ=   +1: Δ -0.315 / -0.145 / +0.031   interaction +0.170 [+0.113, +0.227]
+  δ=   +2: Δ -1.035 / -0.394 / -0.101   interaction +0.641 [+0.493, +0.787]
+  δ=   +4: Δ -3.389 / -1.090 / -0.705   interaction +2.299 [+2.014, +2.573]
+  δ=   +6: Δ -4.672 / -1.449 / -0.996   interaction +3.224 [+2.864, +3.544]
+
+## Accuracy / intrusion rate (of errors) / sink weight by δ (lex family, retrieval heads)
+             acc                 sink                  tgt                  dis                 fill                punct               intr_rate              
+condition    lex    low nodist    lex    low nodist    lex    low nodist    lex    low nodist    lex    low nodist    lex    low nodist       lex    low nodist
+delta                                                                                                                                                          
+-inf       0.750  1.000  1.000  0.000  0.000  0.000  0.265  0.523  0.553  0.394  0.133    0.0  0.083  0.112  0.143  0.032  0.052  0.076     0.980    NaN    NaN
+-4.0       0.750  1.000  1.000  0.007  0.006  0.008  0.264  0.521  0.550  0.392  0.132    0.0  0.082  0.110  0.141  0.032  0.052  0.075     0.980    NaN    NaN
+-2.0       0.760  1.000  1.000  0.041  0.040  0.049  0.258  0.511  0.536  0.380  0.128    0.0  0.076  0.102  0.129  0.031  0.049  0.072     0.979    NaN    NaN
+-1.0       0.760  1.000  1.000  0.091  0.087  0.107  0.249  0.496  0.514  0.363  0.122    0.0  0.068  0.090  0.114  0.029  0.046  0.068     1.000    NaN    NaN
+-0.5       0.765  1.000  1.000  0.128  0.122  0.149  0.241  0.484  0.497  0.348  0.117    0.0  0.062  0.083  0.103  0.027  0.043  0.065     1.000    NaN    NaN
+ 0.0       0.755  1.000  1.000  0.174  0.166  0.199  0.232  0.467  0.477  0.330  0.111    0.0  0.056  0.074  0.092  0.025  0.040  0.061     1.000    NaN    NaN
+ 0.5       0.755  1.000  1.000  0.229  0.218  0.256  0.221  0.447  0.452  0.308  0.103    0.0  0.050  0.066  0.079  0.023  0.037  0.057     1.000    NaN    NaN
+ 1.0       0.755  1.000  1.000  0.292  0.277  0.317  0.206  0.421  0.426  0.281  0.094    0.0  0.043  0.056  0.067  0.021  0.033  0.052     0.959    NaN    NaN
+ 2.0       0.720  1.000  1.000  0.435  0.414  0.444  0.168  0.353  0.367  0.220  0.074    0.0  0.031  0.040  0.045  0.015  0.024  0.039     0.964    NaN    NaN
+ 4.0       0.485  0.775  0.945  0.730  0.719  0.685  0.075  0.164  0.236  0.100  0.037    0.0  0.012  0.016  0.017  0.005  0.008  0.014     0.583  0.089    0.0
+ 6.0       0.360  0.485  0.835  0.912  0.925  0.871  0.023  0.040  0.101  0.034  0.010    0.0  0.003  0.004  0.005  0.001  0.002  0.003     0.445  0.087    0.0
+
+## Controls (lex family): Δ_interaction [95% CI] and mean Δ(high), by δ
+  δ= -inf:  |  none: int +0.096 [+0.025,+0.169] Δhigh +0.073  |  nonsink: int -0.012 [-0.021,-0.002] Δhigh +0.000  |  nonsink_punct: int -0.007 [-0.010,-0.004] Δhigh +0.000  |  output_scale: int +0.103 [+0.033,+0.174] Δhigh +0.060
+  δ=   -4:  |  none: int +0.085 [+0.015,+0.155] Δhigh +0.074  |  nonsink: int -0.012 [-0.021,-0.002] Δhigh +0.000  |  nonsink_punct: int -0.007 [-0.010,-0.004] Δhigh +0.000  |  output_scale: int +0.092 [+0.024,+0.161] Δhigh +0.060
+  δ=   -2:  |  none: int +0.031 [-0.025,+0.087] Δhigh +0.072  |  nonsink: int -0.010 [-0.018,-0.002] Δhigh +0.000  |  nonsink_punct: int -0.006 [-0.009,-0.004] Δhigh +0.000  |  output_scale: int +0.039 [-0.016,+0.094] Δhigh +0.055
+  δ=   -1:  |  none: int -0.011 [-0.047,+0.024] Δhigh +0.058  |  nonsink: int -0.007 [-0.013,-0.002] Δhigh +0.000  |  nonsink_punct: int -0.005 [-0.006,-0.003] Δhigh +0.000  |  output_scale: int -0.007 [-0.042,+0.029] Δhigh +0.042
+  δ= -0.5:  |  none: int -0.019 [-0.039,+0.001] Δhigh +0.037  |  nonsink: int -0.005 [-0.008,-0.001] Δhigh +0.000  |  nonsink_punct: int -0.003 [-0.004,-0.002] Δhigh -0.000  |  output_scale: int -0.016 [-0.036,+0.003] Δhigh +0.027
+  δ= +0.5:  |  none: int +0.055 [+0.030,+0.081] Δhigh -0.060  |  nonsink: int +0.007 [+0.003,+0.012] Δhigh -0.000  |  nonsink_punct: int +0.005 [+0.003,+0.006] Δhigh +0.000  |  output_scale: int +0.052 [+0.027,+0.076] Δhigh -0.045
+  δ=   +1:  |  none: int +0.170 [+0.113,+0.227] Δhigh -0.145  |  nonsink: int +0.017 [+0.005,+0.029] Δhigh -0.003  |  nonsink_punct: int +0.012 [+0.008,+0.017] Δhigh +0.000  |  output_scale: int +0.157 [+0.101,+0.210] Δhigh -0.113
+  δ=   +2:  |  none: int +0.641 [+0.493,+0.787] Δhigh -0.394  |  nonsink: int +0.049 [+0.015,+0.083] Δhigh -0.015  |  nonsink_punct: int +0.043 [+0.029,+0.058] Δhigh +0.001  |  output_scale: int +0.586 [+0.443,+0.723] Δhigh -0.321
+  δ=   +4:  |  none: int +2.299 [+2.014,+2.573] Δhigh -1.090  |  nonsink: int +0.228 [+0.128,+0.339] Δhigh -0.109  |  nonsink_punct: int +0.223 [+0.154,+0.291] Δhigh -0.014  |  output_scale: int +2.123 [+1.837,+2.395] Δhigh -1.009
+  δ=   +6:  |  none: int +3.224 [+2.864,+3.544] Δhigh -1.449  |  nonsink: int +0.673 [+0.463,+0.900] Δhigh -0.344  |  nonsink_punct: int +0.573 [+0.431,+0.730] Δhigh -0.115  |  output_scale: int +3.127 [+2.773,+3.444] Δhigh -1.379
+
+## Retrieval vs random head sets (lex)
+  δ= -inf: retrieval +0.096, random mean -0.020, diff +0.116 [+0.046, +0.191], rank p 0.905 (K=20)
+           mean Δ(high) random -0.030
+  δ=   -2: retrieval +0.031, random mean -0.025, diff +0.056 [+0.001, +0.113], rank p 0.952 (K=20)
+           mean Δ(high) random -0.014
+  δ=   +2: retrieval +0.641, random mean +0.022, diff +0.619 [+0.470, +0.765], rank p 0.048 (K=20)
+           mean Δ(high) random -0.030
+
+## Patching (online)
+  lex: gap +5.515 [+5.196,+5.822], gain +0.100 [+0.067,+0.131], share 0.018 [0.012,0.024]
+  sem: gap +0.584 [+0.426,+0.745], gain +0.012 [-0.010,+0.034], share 0.021 [-0.017,0.060]
+  lex (precomputed): gain +0.099, share 0.018
+  sem (precomputed): gain +0.009, share 0.016
+
+## Fixed-fraction (sink weight × c), lex: Δ_interaction
+  c=0: Δ low -0.024, Δ high +0.073, interaction +0.096 [+0.025, +0.169]
+  c=0.25: Δ low +0.041, Δ high +0.075, interaction +0.034 [-0.019, +0.086]
+  c=0.5: Δ low +0.058, Δ high +0.061, interaction +0.003 [-0.031, +0.037]
+  c=2: Δ low -0.275, Δ high -0.163, interaction +0.112 [+0.057, +0.170]
+
+## Perplexity (δ at all queries)
+head_set  random_0  retrieval
+delta                        
+-inf        10.575     10.704
+-4.0        10.398     10.422
+-2.0        10.199     10.229
+-1.0        10.109     10.128
+-0.5        10.081     10.089
+ 0.0        10.070     10.070
+ 0.5        10.079     10.076
+ 1.0        10.108     10.112
+ 2.0        10.205     10.270
+ 4.0        10.405     10.789
+ 6.0        10.506     11.238
+
+## Exp 1: sink score high − low at δ = 0 (retrieval head set)
+  lex sink_score: +0.0554 [+0.0448, +0.0685]
+  lex sink_mass: +0.0081 [+0.0031, +0.0127]
+  sem sink_score: +0.0015 [-0.0059, +0.0088]
+  sem sink_mass: -0.0048 [-0.0076, -0.0018]

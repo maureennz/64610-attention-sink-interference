@@ -40,7 +40,8 @@ from heads import layer_matched_random_sets
 from hooks import Intervention, build_plans, group_logweight
 
 IDENT = ["model", "pair_id", "condition", "high_condition", "split", "target_slot", "N"]
-ALL_PARTS = ["main", "random", "nonsink", "nonsink_punct", "output_scale", "ratio", "patch", "ppl"]
+ALL_PARTS = ["main", "random", "nonsink", "nonsink_punct", "output_scale", "ratio", "patch", "ppl", "distractor"]
+DEFAULT_PARTS = [x for x in ALL_PARTS if x != "distractor"]  # positive control is opt-in
 EXTRA_EXPERIMENTS = ["exp2_ratio", "patch_precomputed"]  # written to results_extra.parquet
 
 
@@ -178,7 +179,7 @@ class Runner:
                 if hs.startswith("random") and "random" not in a.parts:
                     continue
                 self.add_rows(idx, logits, iv, hs, "exp2", "none", 0.0, self.sink[0])
-            for control in ["nonsink", "nonsink_punct", "output_scale"]:
+            for control in ["nonsink", "nonsink_punct", "output_scale", "distractor"]:
                 if control in a.parts:
                     pos = self.top_tok[control] if control.startswith("nonsink") else self.sink[0]
                     self.add_rows(idx, logits, iv, "retrieval", "exp2", control, 0.0, pos)
@@ -194,19 +195,37 @@ class Runner:
             if d == (1 if mode == "set_ratio" else 0):  # that is the clean pass
                 continue
             for idx in self.batches:
-                if control.startswith("nonsink"):
+                value = d
+                if control == "distractor":  # positive control: δ on the distractor value tokens
+                    keys, value, intervened = self.distractor_keys(idx, d)
+                elif control.startswith("nonsink"):
                     pos = self.top_tok[control]
                     keys, intervened = self.keys_for(idx, pos), pos
                 else:
                     keys, intervened = self.keys_for(idx), self.sink[0]
                 plan_mode = "scale_output" if control == "output_scale" else mode
-                logits, iv = self.forward(idx, build_plans(hl, keys, d, mode=plan_mode))
+                logits, iv = self.forward(idx, build_plans(hl, keys, value, mode=plan_mode))
                 if mode == "set_ratio":
                     self.add_rows(idx, logits, iv, head_set, experiment, control, math.log(d) if d > 0 else -math.inf,
                                   intervened, ratio=d)
                 else:
                     self.add_rows(idx, logits, iv, head_set, experiment, control, d, intervened)
             self.log(f"{experiment} {head_set} {control} {mode} {d:g}")
+
+    def distractor_keys(self, idx, d):
+        """Keys = each prompt's distractor value positions (padded by repetition; duplicates are harmless
+        since the edit writes the same value). Prompts without distractors (nodist) get the sink with δ = 0,
+        i.e. no change. Returns keys [b, nk], value [b], intervened {row: first distractor position or -1}."""
+        pos = {i: [int(v) for v in np.flatnonzero(self.masks[i]["distractors"])] for i in idx}
+        nk = max(1, max(len(v) for v in pos.values()))
+        keys, value, intervened = [], [], {}
+        for i in idx:
+            p = pos[i]
+            if p:
+                keys.append((p * nk)[:nk]); value.append(d); intervened[i] = p[0]
+            else:
+                keys.append([self.sink[0]] * nk); value.append(0.0); intervened[i] = -1
+        return torch.tensor(keys), torch.tensor(value), intervened
 
     def patch(self):
         """Give each high prompt its low partner's per-head sink weight (online and precomputed)."""
@@ -256,6 +275,8 @@ class Runner:
         for control in ["nonsink", "nonsink_punct", "output_scale"]:
             if control in a.parts:
                 self.sweep("retrieval", a.deltas, control=control)
+        if "distractor" in a.parts:
+            self.sweep("retrieval", a.deltas, control="distractor")
         if "ratio" in a.parts:
             self.sweep("retrieval", a.ratios, experiment="exp2_ratio", mode="set_ratio")
         if "random" in a.parts:
@@ -300,7 +321,7 @@ def main():
     p.add_argument("--exclude-heads", default=None,
                    help="heads random sets must avoid (default: the model's NIAH list; all its retrieval_heads are used)")
     p.add_argument("--n-random", type=int, default=20)
-    p.add_argument("--parts", nargs="+", default=ALL_PARTS, choices=ALL_PARTS)
+    p.add_argument("--parts", nargs="+", default=DEFAULT_PARTS, choices=ALL_PARTS)
     p.add_argument("--deltas", type=parse_delta, nargs="+", default=[-math.inf, -4, -2, -1, -0.5, 0.5, 1, 2, 4, 6])
     p.add_argument("--random-deltas", type=parse_delta, nargs="+", default=[-math.inf, -2, 2])
     p.add_argument("--ratios", type=float, nargs="+", default=[0.0, 0.25, 0.5, 2.0])

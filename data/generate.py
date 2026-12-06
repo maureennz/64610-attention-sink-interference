@@ -86,7 +86,8 @@ class PromptGenerator:
     PAIR_ID_OFFSET = {"eval": 0, "calib": 1_000_000}
 
     def __init__(self, model_key, tokenizer, vocab, filler, sink_positions,
-                 context_len=1000, lex_share="first", low_partner="random", seed=0, revision=None):
+                 context_len=1000, lex_share="first", low_partner="random", seed=0, revision=None,
+                 sem_share_modifier=False):
         self.model_key = model_key
         self.tokenizer = tokenizer
         self.vocab = vocab
@@ -95,6 +96,7 @@ class PromptGenerator:
         self.context_len = context_len
         self.lex_share = lex_share
         self.low_partner = low_partner
+        self.sem_share_modifier = sem_share_modifier
         self.seed = seed
         self.revision = revision
 
@@ -148,8 +150,11 @@ class PromptGenerator:
         sem_nouns = rng.sample(same_category, n_distractors)
 
         if high_condition == "sem":
-            low_keys = list(zip(low_modifiers, low_nouns))
-            high_keys = list(zip(low_modifiers, sem_nouns))
+            # --sem-share-modifier: every distractor (low and sem) takes the target's modifier, so the
+            # modifier no longer identifies the target and only the noun's category differs in a pair.
+            modifiers = [target_modifier] * n_distractors if self.sem_share_modifier else low_modifiers
+            low_keys = list(zip(modifiers, low_nouns))
+            high_keys = list(zip(modifiers, sem_nouns))
         else:
             share_first = {"first": [True] * n_distractors, "second": [False] * n_distractors,
                            "mixed": [d % 2 == 0 for d in range(n_distractors)]}[self.lex_share]
@@ -305,6 +310,8 @@ def main():
     p.add_argument("--context-len", type=int, default=1000)
     p.add_argument("--lex-share", default="first", choices=["first", "second", "mixed"],
                    help="which word of the target key the lex distractors share")
+    p.add_argument("--sem-share-modifier", action="store_true",
+                   help="sem pairs: all distractors take the target's modifier (removes the modifier shortcut)")
     p.add_argument("--low-partner", default="random", choices=["random", "matched"],
                    help="random: unrelated low keys (the proposal); matched: low keys repeat like the high keys")
     p.add_argument("--sink-positions", type=int, nargs="+")
@@ -321,6 +328,7 @@ def main():
         args.model, tokenizer, vocab, Filler(tokenizer, load_filler_sentences()),
         args.sink_positions or load_sink_positions(args.model),
         context_len=args.context_len, lex_share=args.lex_share, low_partner=args.low_partner,
+        sem_share_modifier=args.sem_share_modifier,
         seed=args.seed, revision=MODELS[args.model][1])
 
     out_dir = data_dir / "prompts" / args.model
