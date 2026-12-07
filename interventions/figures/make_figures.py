@@ -21,9 +21,10 @@ D = json.loads((HERE.parent / "results" / "final_exp2_agg.json").read_text())
 MODELS = [("qwen2.5-1.5b", "Qwen2.5-1.5B"), ("llama-3.2-1b", "Llama-3.2-1B")]
 W = 10.2  # printed width (in) of a full-column figure
 
-# matplotlib's default (tab10) colours
-SINK, TARGET, DISTR, GRAY = "tab:red", "tab:blue", "tab:orange", "tab:gray"
-LOW, LEX, NOD = "tab:blue", "tab:orange", "tab:gray"
+# poster palette, built around the header maroon (#962C37)
+SINK, TARGET, DISTR, GRAY = "#962C37", "#00827A", "#B8791C", "#A9A39B"
+SLATE, LIGHT = "#46576A", "#d8d4ce"
+LOW, LEX, NOD = TARGET, DISTR, "#5f5a54"
 
 plt.rcParams.update({  # matplotlib defaults, only enlarged for print
     "font.size": 18, "axes.titlesize": 20, "axes.labelsize": 18, "xtick.labelsize": 16, "ytick.labelsize": 16,
@@ -61,7 +62,7 @@ def fig_attention():
     for ax in axes:
         ax.set_xlabel("similar − twin")
     from matplotlib.patches import Patch
-    fig.legend([Patch(color="gray"), Patch(color="gray", alpha=0.4)], ["lexical", "semantic"],
+    fig.legend([Patch(color=SLATE), Patch(color=SLATE, alpha=0.4)], ["lexical", "semantic"],
                loc="upper center", ncol=2, bbox_to_anchor=(0.5, 1.07))
     fig.tight_layout()
     save(fig, "fig_r1_attention")
@@ -123,7 +124,7 @@ def fig_controls(delta=2.0):
                 r = next(r for r in D[m]["controls"] if r["family"] == "lex" and r["delta"] == delta and r["control"] == key)
                 v = (r["d_high"] + r["d_low"]) / 2; err[0].append(0); err[1].append(0)
             vals.append(v)
-        colors = [SINK, "tab:purple", GRAY, GRAY, GRAY]
+        colors = [SINK, SLATE, GRAY, GRAY, GRAY]
         ax.barh(y, vals, 0.6, color=colors)
         ax.errorbar(vals[-1], y[-1], xerr=[[err[0][-1]], [err[1][-1]]], fmt="none", ecolor="black", lw=1.5, capsize=5)
         ax.axvline(0, color="black", lw=1.2)
@@ -145,7 +146,7 @@ R4 = {"qwen2.5-1.5b": (73.0, 72.0, 97.5), "llama-3.2-1b": (75.5, 75.0, 95.0)}
 
 def fig_positive():
     fig, axes = plt.subplots(1, 2, figsize=(W, 4.0), sharey=True)
-    labs, cols = ["unmodified", "sink\nremoved", "distractor attn.\nremoved"], [GRAY, SINK, "tab:green"]
+    labs, cols = ["unmodified", "sink\nremoved", "distractor attn.\nremoved"], [GRAY, SINK, TARGET]
     for ax, (m, name) in zip(axes, MODELS):
         v = R4[m]
         bars = ax.bar(range(3), v, 0.62, color=cols)
@@ -168,10 +169,10 @@ def fig_replication():
     fig, ax = plt.subplots(figsize=(W, 3.8))
     y = np.arange(len(R5))
     for yi, (lab, a, b, c) in zip(y, R5):
-        ax.plot([min(a, b, c), max(a, b, c)], [yi, yi], color="lightgray", lw=2, zorder=1)
+        ax.plot([min(a, b, c), max(a, b, c)], [yi, yi], color=LIGHT, lw=2, zorder=1)
     ax.scatter([r[1] for r in R5], y, s=150, color=GRAY, zorder=3, label="unmodified")
     ax.scatter([r[2] for r in R5], y, s=150, color=SINK, zorder=4, marker="D", label="sink removed")
-    ax.scatter([r[3] for r in R5], y, s=150, color="tab:green", zorder=3, label="distractor attention removed")
+    ax.scatter([r[3] for r in R5], y, s=150, color=TARGET, zorder=3, label="distractor attention removed")
     ax.axhline(2.5, color="#bbb", lw=1)
     ax.set_yticks(y, [r[0] for r in R5])
     ax.set_ylim(5.6, -0.6)
@@ -186,7 +187,7 @@ def fig_replication():
 
 # ---- Methods: what δ does to one head's attention (illustrative p = 0.10) ----
 def fig_sink_bars():
-    p0, rest = 0.10, [("target", 0.40, TARGET), ("distractors", 0.30, DISTR), ("other", 0.20, "lightgray")]
+    p0, rest = 0.10, [("target", 0.40, TARGET), ("distractors", 0.30, DISTR), ("other", 0.20, LIGHT)]
     rows = [("δ = −∞", -math.inf), ("δ = −2", -2), ("δ = 0", 0), ("δ = +2", 2)]
     fig, ax = plt.subplots(figsize=(W * 0.92, 3.0))
     for i, (lab, d) in enumerate(rows):
