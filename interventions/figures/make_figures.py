@@ -187,7 +187,7 @@ def fig_replication():
 
 # ---- Methods: what δ does to one head's attention (illustrative p = 0.10) ----
 def fig_sink_bars():
-    p0, rest = 0.10, [("target", 0.40, TARGET), ("distractors", 0.30, DISTR), ("other", 0.20, LIGHT)]
+    p0, rest = 0.10, [("target", 0.40, TARGET), ("distractors", 0.30, DISTR), ("other", 0.20, "#8C857D")]
     rows = [("δ = −∞", -math.inf), ("δ = −2", -2), ("δ = 0", 0), ("δ = +2", 2)]
     fig, ax = plt.subplots(figsize=(W * 0.92, 3.0))
     for i, (lab, d) in enumerate(rows):
@@ -199,7 +199,7 @@ def fig_sink_bars():
             ax.barh(i, v, 0.7, left=left, color=c, label=n if i == 0 else None)
             if v > 0.07:
                 ax.text(left + v / 2, i, f"{v:.2f}", ha="center", va="center", fontsize=16,
-                        color="white" if c in (SINK, TARGET) else "black")
+                        color="white", fontweight="bold")
             left += v
     ax.set_yticks(range(len(rows)), [r[0] for r in rows])
     ax.invert_yaxis()
