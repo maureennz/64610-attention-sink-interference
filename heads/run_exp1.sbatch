@@ -21,5 +21,10 @@ conda activate attn-sink
 
 nvidia-smi --query-gpu=name,memory.total --format=csv
 python -u heads/exp1_capture.py --model "$MODEL" --split calib eval --n-records "$N"
-python heads/select_heads.py --model "$MODEL" ${HEADS_FILE:+--heads-file "$HEADS_FILE"}
+if [ -n "$HEADS_FILE" ]; then
+  python heads/select_heads.py --model "$MODEL" --heads-file "$HEADS_FILE"
+else
+  SC=heads/results/$MODEL/head_scores/scores_low_nodist.json
+  python heads/select_heads.py --model "$MODEL" $( [ -f "$SC" ] && echo --from-scores "$SC" )
+fi
 python heads/exp1_analyze.py --model "$MODEL"
