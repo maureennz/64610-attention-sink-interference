@@ -1,6 +1,7 @@
 #!/bin/bash
 # Exp 2 on the sink-rising and sink-falling retrieval heads separately (lex + sem, δ ∈ {−∞, −2, +2}).
 # Submit from the repo root:  sbatch interventions/run_headgroups.sbatch
+# To use a specific Python:   sbatch --export=ALL,PY=$(which python) interventions/run_headgroups.sbatch
 #SBATCH -J iv-headgroups
 #SBATCH -p mit_normal_gpu
 #SBATCH --gres=gpu:l40s:1
@@ -17,19 +18,21 @@ module load miniforge/25.11.0-0
 eval "$(conda shell.bash hook)"
 conda activate attn-sink
 nvidia-smi --query-gpu=name,memory.total --format=csv
+PY=${PY:-python}
+$PY -c "import sys, torch; print(sys.executable, torch.__version__, torch.cuda.is_available())"
 
 ROOT=$(pwd)
 for model in qwen2.5-1.5b llama-3.2-1b; do
   prompts=$ROOT/data/prompts/$model/eval_N8.jsonl
-  python data/generate.py --model $model --split eval --pairs 200 --n-records 8 \
+  $PY data/generate.py --model $model --split eval --pairs 200 --n-records 8 \
       --lex-share mixed --low-partner matched --sem-share-modifier
   for group in sink_rising sink_falling; do
     out=$ROOT/interventions/results/headgroups_${model}_${group}
-    (cd interventions && python run.py --model $model --prompts $prompts \
+    (cd interventions && $PY run.py --model $model --prompts $prompts \
         --heads $ROOT/interventions/head_sets/${model}_${group}.json \
         --parts main output_scale --deltas neginf -2 2 --out $out)
     for fam in lex sem; do
-      python interventions/analyze_pilot.py $out --family $fam --b 10000 > $out/summary_$fam.txt
+      $PY interventions/analyze_pilot.py $out --family $fam --b 10000 > $out/summary_$fam.txt
     done
   done
 done
