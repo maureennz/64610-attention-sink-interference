@@ -1,0 +1,42 @@
+{
+ "model": "llama-3.2-1b",
+ "rule": "sink-falling subset of llama-3.2-1b_final.json: sign of the calib lex sink_rel change (exploratory split, heads/METHODOLOGY.md 8.5)",
+ "heads": [
+  {
+   "layer": 10,
+   "head": 1
+  },
+  {
+   "layer": 10,
+   "head": 14
+  },
+  {
+   "layer": 11,
+   "head": 14
+  },
+  {
+   "layer": 11,
+   "head": 22
+  },
+  {
+   "layer": 12,
+   "head": 2
+  },
+  {
+   "layer": 12,
+   "head": 15
+  },
+  {
+   "layer": 13,
+   "head": 31
+  },
+  {
+   "layer": 14,
+   "head": 22
+  },
+  {
+   "layer": 15,
+   "head": 12
+  }
+ ]
+}

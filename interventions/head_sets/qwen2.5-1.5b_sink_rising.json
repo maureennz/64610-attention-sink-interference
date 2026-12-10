@@ -1,0 +1,26 @@
+{
+ "model": "qwen2.5-1.5b",
+ "rule": "sink-rising subset of qwen2.5-1.5b_final.json: sign of the calib lex sink_rel change (exploratory split, heads/METHODOLOGY.md 8.5)",
+ "heads": [
+  {
+   "layer": 19,
+   "head": 1
+  },
+  {
+   "layer": 19,
+   "head": 4
+  },
+  {
+   "layer": 20,
+   "head": 4
+  },
+  {
+   "layer": 21,
+   "head": 11
+  },
+  {
+   "layer": 22,
+   "head": 7
+  }
+ ]
+}
