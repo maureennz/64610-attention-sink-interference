@@ -1,24 +1,10 @@
-"""Choose the Exp 1 / Exp 2 head sets from CALIBRATION prompts only (never eval).
+"""Build the Exp 1 head sets from calibration prompts only; writes results/<model>/head_sets.json.
 
-Reads heads/runs/<model>/calib_head_stats.parquet (from exp1_capture.py) and writes
-heads/results/<model>/head_sets.json with:
-
-  retrieval   main set. Task copy score = fraction of correctly answered calib `low` + `nodist`
-              prompts on which the head's strongest key is the target value token (Wu et al.'s
-              copy-paste criterion for one single-token answer). Kept if score >= --threshold.
-              Hard (lex/sem) prompts are deliberately not used, so selection cannot depend on how
-              a head behaves under interference, which is what Exp 1 measures.
-  needle      the Wu et al. needle-in-a-haystack list (retrieval_scores.json, score >= 0.1),
-              kept as a secondary set to show the two definitions differ.
-  random_k    --n-random sets of the same size as `retrieval`, drawn uniformly from all other heads.
-  types       EXPLORATORY label for each `retrieval` head: "sink-rising" / "sink-falling" by the sign of its
-              paired (lex - low) sink_rel change on calib lex pairs; fixed here, tested on eval. The planned
-              labels (sink-parking / distractor-captured) are kept in type_evidence.
-  --from-scores  use the agreed team list from interventions/select_heads.py instead of recomputing it.
-
-With --heads-file, `retrieval` is read from that JSON (a {"heads": [{layer, head}, ...]} list, e.g.
-interventions/head_sets/<model>_final.json, the team's final set) instead of being selected here;
-`random_k` and `types` are then built from that list. The copy scores are still reported.
+  retrieval  heads whose strongest key is the target value on >= --threshold of correctly answered
+             calib low + nodist prompts, or a fixed list via --heads-file / --from-scores
+  needle     needle-in-a-haystack heads from retrieval_scores.json
+  random_k   --n-random random sets of the same size, drawn from all other heads
+  types      per retrieval head, sign of its paired (lex - low) sink_rel change on calib lex pairs
 
 Usage: python heads/select_heads.py --model qwen2.5-1.5b
        python heads/select_heads.py --model qwen2.5-1.5b --heads-file interventions/head_sets/qwen2.5-1.5b_final.json
@@ -64,13 +50,12 @@ def main():
     rule = f"task copy score >= {args.threshold} on correctly answered calib low+nodist prompts"
     if args.heads_file:
         path = Path(args.heads_file)
-        if not path.exists():  # also accept paths relative to the repo root
+        if not path.exists():  # relative to the repo root
             path = ROOT.parent / args.heads_file
         fixed = json.loads(path.read_text())
         retrieval = sorted((int(h["layer"]), int(h["head"])) for h in fixed["heads"])
         rule = f"fixed set from {args.heads_file}: {fixed.get('rule', 'no rule recorded')}"
     elif args.from_scores:
-        # Earlier team list: interventions/select_heads.py --conditions low nodist (same score, its own pass)
         src = json.loads(Path(args.from_scores).read_text())
         retrieval = sorted((d["layer"], d["head"]) for d in src["retrieval_heads"])
         rule = f"{src['method']} on {src['source']}, conditions low+nodist, score > {src['threshold']}"
@@ -79,13 +64,10 @@ def main():
     if not retrieval:
         raise SystemExit(f"no head reaches copy score {args.threshold}; top 5: {ranked.head().to_dict()}")
 
-    # Planned labels (sink weight rise vs distractor-attention rise, lex+sem calib pairs). On the final
-    # prompts they put every head in one group, so they are kept only as evidence.
+    # Sink rise vs distractor-attention rise; reported as evidence only (puts every head in one group).
     d_sink, d_dist = paired_diff(hs, "sink_mass"), paired_diff(hs, "attn_distractors")
-    planned = {f"L{l}H{h}": "sink-parking" if d_sink[(l, h)] > d_dist[(l, h)] else "distractor-captured"
-               for l, h in retrieval}
-    # Exploratory labels used for the type split (proposed after the first eval run): sign of the
-    # head's sink_rel change on calib LEX pairs. Calib only, tested on eval.
+    alt_types = {f"L{l}H{h}": "sink-parking" if d_sink[(l, h)] > d_dist[(l, h)] else "distractor-captured"
+                 for l, h in retrieval}
     lex = hs[hs.high_condition == "lex"]
     d_rel = paired_diff(lex, "sink_rel")
     types = {f"L{l}H{h}": "sink-rising" if d_rel[(l, h)] > 0 else "sink-falling" for l, h in retrieval}
@@ -94,7 +76,8 @@ def main():
     needle = sorted((h["layer"], h["head"]) for h in needle["retrieval_heads"])
 
     rng = random.Random(args.seed)
-    pool = [(l, h) for l in range(n_layers) for h in range(n_heads) if (l, h) not in set(retrieval)]
+    chosen = set(retrieval)
+    pool = [(l, h) for l in range(n_layers) for h in range(n_heads) if (l, h) not in chosen]
     randoms = {f"random_{k}": sorted(rng.sample(pool, len(retrieval))) for k in range(args.n_random)}
 
     def as_list(heads):
@@ -111,7 +94,7 @@ def main():
         "type_evidence": {f"L{l}H{h}": {"d_sink_rel_lex": round(float(d_rel[(l, h)]), 4),
                                         "d_sink_mass": round(float(d_sink[(l, h)]), 4),
                                         "d_attn_distractors": round(float(d_dist[(l, h)]), 4),
-                                        "planned_type": planned[f"L{l}H{h}"]}
+                                        "planned_type": alt_types[f"L{l}H{h}"]}
                           for l, h in retrieval},
         "task_copy_score_top30": [{"layer": int(l), "head": int(h), "score": round(float(s), 3)}
                                   for (l, h), s in ranked.head(30).items()],

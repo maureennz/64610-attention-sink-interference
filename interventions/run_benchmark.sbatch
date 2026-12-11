@@ -1,6 +1,6 @@
 #!/bin/bash
-# PLAN.md §6 inference benchmark. Submit from the repo root:
-#   sbatch interventions/run_validate.sbatch [qwen2.5-1.5b|llama-3.2-1b]
+# Inference benchmark (benchmark.py). Submit from the repo root:
+#   sbatch interventions/run_benchmark.sbatch [qwen2.5-1.5b|llama-3.2-1b]
 #SBATCH -J iv-bench
 #SBATCH -p mit_normal_gpu
 #SBATCH --gres=gpu:l40s:1

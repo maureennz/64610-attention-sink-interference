@@ -1,20 +1,8 @@
-"""Retrieval-head candidates scored on our own calibration prompts (PLAN.md §2).
+"""Retrieval-head scores on our calibration prompts (Wu et al.'s score adapted to single-token values).
 
-Wu et al.'s retrieval score adapted to single-token values, as in the team plan: for each head, the
-fraction of correctly answered calibration prompts where the head's top-1 attention at the answer
-position lands on the target value token. Wu et al. define the score on single-needle NIAH with no
-distractors; here the prompts have N competing records, so a head must find the *right* record.
-
-Also reported per head (to explain why NIAH heads fail here, cf. Maureen's pilot):
-  argmax_sink        share of those prompts where top-1 attention is on the sink
-  argmax_distractor  ... on another record's value token
-  attn_target        mean attention weight on the target value token
-  sink_mass          mean attention weight on the sink
-  <metric>_<condition>  score / argmax_sink / argmax_distractor / sink_mass within low, lex, sem
-                     (printed as target/sink/distractor shares per condition)
-
-Calibration prompts only (never eval). Output is readable by run.py --heads:
-  {"retrieval_heads": [...score ≥ threshold...], "top_50": [...], "scores": [[...]], "per_head": [...]}
+Score = fraction of correctly answered prompts where the head's top-1 attention at the answer position
+is the target value token. Also reports per head how often top-1 lands on the sink or a distractor,
+mean attention on the target and sink, and these per condition. Output is readable by run.py --heads.
 
 Usage:
   python interventions/select_heads.py --model qwen2.5-1.5b --prompts data/prompts/qwen2.5-1.5b/calib_N32.jsonl
@@ -50,10 +38,9 @@ def main():
     args = p.parse_args()
 
     if args.dev:
-        rows, tok = util.dev_prompts(args.model, args.dev_n_records, pairs=args.dev, split="calib")
+        rows, _ = util.dev_prompts(args.model, args.dev_n_records, pairs=args.dev, split="calib")
     else:
-        from generate import load_tokenizer
-        rows, tok = util.load_prompts(args.prompts), load_tokenizer(args.model)
+        rows = util.load_prompts(args.prompts)
     assert all(r["split"] == "calib" for r in rows), "head selection must use calibration prompts only"
     conds = list(args.conditions)
     rows = [r for r in rows if r["condition"] in conds]
@@ -103,13 +90,13 @@ def main():
         return mask[sel].mean(0) if sel.any() else np.full((L, H), np.nan)
 
     allc = np.ones(n, bool)
-    score = frac(on_target, allc)
+    score, p_sink, p_dis = frac(on_target, allc), frac(on_sink, allc), frac(on_dis, allc)
     per_head = []
     for l in range(L):
         for h in range(H):
             per_head.append({"layer": l, "head": h, "score": round(float(score[l, h]), 4),
-                             "argmax_sink": round(float(frac(on_sink, allc)[l, h]), 4),
-                             "argmax_distractor": round(float(frac(on_dis, allc)[l, h]), 4),
+                             "argmax_sink": round(float(p_sink[l, h]), 4),
+                             "argmax_distractor": round(float(p_dis[l, h]), 4),
                              "attn_target": round(float(w_target[correct][:, l, h].mean()), 4),
                              "sink_mass": round(float(w_sink[correct][:, l, h].mean()), 4),
                              **{f"{name}_{c}": round(float(frac(mask, cond == c)[l, h]), 4)
@@ -130,7 +117,7 @@ def main():
            "top_50": [{"layer": d["layer"], "head": d["head"], "score": d["score"]} for d in ranked[:50]],
            "scores": np.round(score, 4).tolist(), "per_head": ranked}
 
-    # how the NIAH list fares on these prompts
+    # how the NIAH heads fare on these prompts
     niah = util.load_heads(args.model)
     by = {(d["layer"], d["head"]): d for d in per_head}
     out["niah_heads_here"] = [{"layer": l, "head": h, **{k: by[(l, h)][k] for k in

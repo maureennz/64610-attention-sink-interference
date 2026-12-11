@@ -1,6 +1,6 @@
 #!/bin/bash
-# Runs Anne's data/generate.py + data/calibrate.py (unmodified) for one prompt setting, in its own copy
-# of the repo so settings don't overwrite each other's calibration/ outputs.
+# Runs data/generate.py + data/calibrate.py for one prompt setting, in its own copy of the repo
+# so settings don't overwrite each other's calibration/ outputs.
 #   sbatch interventions/run_calibration_grid.sbatch <copy_dir> "<N list>" [extra generate.py flags...]
 #SBATCH -J calib-grid
 #SBATCH -p mit_normal_gpu

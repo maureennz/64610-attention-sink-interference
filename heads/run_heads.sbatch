@@ -1,6 +1,6 @@
 #!/bin/bash
-# Sink identification + retrieval scores for one model on a single GPU.
-# Submit from the repo root:  sbatch heads/run_heads.sbatch [qwen2.5-1.5b|llama-3.2-1b]
+# Sink positions and needle retrieval scores for one model.
+# From the repo root: sbatch heads/run_heads.sbatch [qwen2.5-1.5b|llama-3.2-1b]
 #SBATCH -J heads
 #SBATCH -p mit_normal_gpu
 #SBATCH --gres=gpu:1

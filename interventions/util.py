@@ -23,8 +23,7 @@ def load_prompts(path):
 
 
 def dev_prompts(model_key, n_records=16, pairs=4, split="calib", seed=0, context_len=1000, sink_positions=None):
-    """Small prompt set for development, built with Anne's generator (vocabulary filtered with this
-    model's tokenizer only, so it does not need access to the gated Llama repo)."""
+    """Small generated prompt set for testing (vocabulary filtered with this model's tokenizer only)."""
     from common import MODELS, load_filler_sentences
     from generate import Filler, PromptGenerator, Vocabulary, load_sink_positions, load_tokenizer
 
@@ -36,12 +35,7 @@ def dev_prompts(model_key, n_records=16, pairs=4, split="calib", seed=0, context
 
 
 def load_heads(path_or_key, top=None):
-    """Head list [(layer, head)] from a JSON file.
-
-    Accepts heads/results/<model>/retrieval_scores.json (uses `retrieval_heads`, or `top_50`[:top]
-    if top is given), a head-set file with a `heads` list (interventions/head_sets/<model>_final.json),
-    or a plain JSON list of [layer, head] / {"layer", "head"}.
-    """
+    """[(layer, head)] from a head-set file, a plain JSON list, or a model key (its retrieval_scores.json)."""
     path = Path(path_or_key)
     if not path.exists() and (ROOT / path).exists():  # relative to the repo root (jobs run from interventions/)
         path = ROOT / path

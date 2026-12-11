@@ -1,9 +1,7 @@
-"""Choose N (records per prompt) from unmodified accuracy on the calib prompts.
+"""Choose N (records per prompt) from unmodified-model accuracy on the calib prompts.
 
-For each N this runs the unmodified model and writes one prediction row per prompt (results-schema
-column names, delta = 0) plus a summary. An N is eligible for a similarity family (lex or sem) if
-that family's accuracy is 60-85% and at least --min-gap below its own low partners, so the
-difficulty comes from similarity and not just from the number of records.
+An N is eligible for a family (lex or sem) if its accuracy is in BAND and at least --min-gap
+below its low partners, so the difficulty comes from similarity rather than record count.
 
 Usage (from the repo root, after generate.py --split calib):
   python data/calibrate.py --model qwen2.5-1.5b --n-records 4 8 12 16 24 32
@@ -27,14 +25,13 @@ class Calibrator:
 
     @staticmethod
     def load_model(model_key):
-        """Plain Hugging Face model: baseline logits need no attention hooks, so this does not
-        depend on the TransformerLens pipeline in heads/."""
+        """Plain Hugging Face model; baseline logits need no hooks."""
         import torch
         from transformers import AutoModelForCausalLM
 
         hf_name, revision = MODELS[model_key]
         device = "cuda" if torch.cuda.is_available() else "cpu"
-        # float32 like heads/common.load_model, so these numbers match the delta=0 runs downstream.
+        # float32 to match heads/common.load_model.
         return AutoModelForCausalLM.from_pretrained(hf_name, revision=revision, dtype=torch.float32).to(device).eval()
 
     @staticmethod
@@ -45,7 +42,6 @@ class Calibrator:
         out = []
         for start in range(0, len(rows), batch_size):
             batch = rows[start:start + batch_size]
-            # logits_to_keep=1 only returns the last position, which is where every prompt ends.
             assert all(r["answer_position"] == len(r["tokens"]) - 1 for r in batch)
             tokens = torch.tensor([r["tokens"] for r in batch], device=model.device)
             with torch.inference_mode():
@@ -86,8 +82,7 @@ class Calibrator:
             table[family][condition] = {
                 "n": len(group),
                 "accuracy": round(float(np.mean([g["correct"] for g in group])), 4),
-                # Accuracy among the record values only: separates "picked a distractor" from
-                # "started the answer with some other token".
+                # Argmax over the record values only, ignoring formatting errors.
                 "candidate_accuracy": round(float(np.mean([g["logit_margin"] > 0 for g in group])), 4),
                 "intrusion_rate": round(float(np.mean([g["intrusion"] for g in group])), 4),
                 "logit_margin": round(float(np.mean([g["logit_margin"] for g in group])), 4),

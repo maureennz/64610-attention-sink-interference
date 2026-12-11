@@ -1,29 +1,17 @@
-"""Attention-sink interventions as hook functions (see PLAN.md §1, §3, §4).
+"""Attention-sink interventions as hook functions on plain tensors (unit-testable without a model).
 
-The edits are written against plain tensors so they can be unit-tested without a model:
+Hooks act on TransformerLens `hook_attn_scores` [batch, heads, q, k] (scaled and masked) and `hook_z`.
+Per layer, a LayerPlan picks query heads, a key group (the sink or a control token) and a mode:
 
-- scores: pre-softmax attention scores [batch, heads, q_pos, k_pos], after 1/sqrt(d) scaling and the
-  causal mask (TransformerLens `blocks.{L}.attn.hook_attn_scores`).
-- z: per-head attention output before W_O (TransformerLens `blocks.{L}.attn.hook_z`), either
-  [batch, pos, heads, d_head] or [batch, pos, heads * d_head].
+  add          scores[b, h, -1, keys] += value[b, h]   (δ; -inf allowed)
+  set_ratio    scale the group's answer-row weight by value[b, h]
+  set_target   set the group's answer-row weight to value[b, h]
+  zero_output  leave attention alone; zero z[b, -1, h]
+  scale_output leave attention alone; scale z[b, -1, h] by (1 - a')/(1 - a), a' = a e^δ / (a e^δ + 1 - a)
 
-A `Plan` says, per layer, which query heads to touch, which key positions form the intervened group
-(the sink, or a non-sink control token, possibly different per prompt), and what to do:
-
-  add          scores[b, h, -1, keys] += value[b, h]                  (δ; -inf allowed)
-  set_ratio    set the group's weight at the answer row to value[b, h] × its current weight
-  set_target   set the group's weight at the answer row to value[b, h] (matched patching, online)
-  zero_output  ablation: leave attention alone and set z[b, -1, h] to 0 (value is ignored)
-  scale_output leave attention alone; multiply z[b, -1, h] by (1 - a')/(1 - a), where a is the
-               group's current weight and a' = a e^δ / (a e^δ + 1 - a) with δ = value[b, h]
-
-The set_* modes compute δ from the scores the hook actually sees, so a target is hit exactly even
-when earlier layers were also modified (PLAN.md D8). Adding the same δ to every key of the group
-multiplies the group's total weight by e^δ, which is what makes these closed forms exact.
-
-`all_queries=True` (add only, perplexity check) applies δ to every query after the last key of the
-group instead of only the answer row; queries at or before it are skipped since they may have
-nothing else to attend to.
+Adding δ to every key of the group multiplies its total weight by e^δ, so the set_* modes can compute
+the exact δ from the scores the hook sees, even when earlier layers were also edited.
+`all_queries=True` (add only) edits every query after the group instead of only the answer row.
 """
 from dataclasses import dataclass, field
 
@@ -83,10 +71,7 @@ def _add_to_rows(scores, heads, keys, delta, q):
 
 
 def edit_scores(scores, plan: LayerPlan):
-    """Apply the plan's score edit in place and return (scores, stash).
-
-    stash holds what the z hook needs for scale_output: the per-head output factor [b, nh].
-    """
+    """Apply the plan's score edit in place; returns (scores, stash), stash["factor"] [b, nh] for the z hook."""
     heads = plan.heads.to(scores.device)
     keys = plan.keys.to(scores.device)
     value = plan.value.to(device=scores.device, dtype=torch.float32)
@@ -137,7 +122,7 @@ class Intervention:
     plans: dict = field(default_factory=dict)   # layer -> LayerPlan
     n_heads: int = 0
     record: bool = True
-    record_layers: object = None                   # None = all layers
+    record_layers: object = None                 # None = all layers
     recorded: dict = field(default_factory=dict)  # layer -> [b, H, S] float32 cpu (after edits)
     stashes: dict = field(default_factory=dict)   # layer -> stash from edit_scores
 

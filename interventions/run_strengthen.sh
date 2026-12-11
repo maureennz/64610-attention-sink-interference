@@ -1,6 +1,6 @@
 #!/bin/bash
-# Run from the repo root on Engaging (~/orcd/pool/64610-attention-sink-interference).
-# #2 positive control (distractor δ), #3 fresh 300-pair replication (seed 1), #4 N = 16.
+# Follow-up Exp 2 runs: distractor positive control, fresh 300-pair replication (seed 1), N = 16.
+# Run from the repo root on the cluster.
 set -euo pipefail
 module load miniforge/25.11.0-0; eval "$(conda shell.bash hook)"; conda activate attn-sink
 REPO=$PWD; P=~/orcd/pool/calib_runs/FINAL_N8/data/prompts; S=~/orcd/pool/calib_runs/STRENGTHEN

@@ -3,16 +3,10 @@
 Needle-in-a-haystack: a needle sentence containing a random multi-token value is inserted into
 WikiText filler at varying context lengths and depths, and the model is asked to recall the value.
 
-Head h "copy-pastes" answer token w at a decoding step if
-  (1) the model's prediction at that step is correct (w),
-  (2) h's top-1 attended position j lies inside the needle value's span, and
-  (3) the token at j equals w.
-Retrieval score of h on a sample = (# answer tokens h copy-pastes) / (# answer tokens);
-the reported score is the mean over samples.
-
-We teacher-force the answer in one forward pass instead of generating. For every step where the
-model's greedy prediction is correct this is identical to Wu et al.'s generation-time check, and
-condition (1) excludes the rest.
+Head h copy-pastes answer token w if the model predicts w correctly, h's top-1 attended position
+lies inside the needle value, and the token there is w. A head's score is the fraction of answer
+tokens it copy-pastes, averaged over samples. The answer is teacher-forced; on correctly predicted
+steps this matches Wu et al.'s generation-time check.
 
 Usage: python heads/retrieval_score.py --model qwen2.5-1.5b
 """

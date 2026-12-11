@@ -23,6 +23,13 @@ def _resample(pair_ids, b, rng):
     return ids, rng.integers(0, len(ids), size=(b, len(ids)))
 
 
+def _pair_diff(m, family):
+    """Per pair Δ(high) − Δ(low) for one config and δ."""
+    sub = m[(m.high_condition == family) & m.condition.isin(["low", family])]
+    d = sub.pivot_table(index="pair_id", columns="condition", values="Delta").dropna()
+    return d[family] - d["low"]
+
+
 def bootstrap_mean(values, pair_ids, b=B, seed=0, alpha=0.05):
     """Mean of per-pair means, with a percentile CI from resampling pairs."""
     s = pd.Series(np.asarray(values, float)).groupby(np.asarray(pair_ids)).mean()
@@ -34,19 +41,15 @@ def bootstrap_mean(values, pair_ids, b=B, seed=0, alpha=0.05):
 
 def interaction(m, family, b=B, seed=0, alpha=0.05):
     """Δ_interaction = E[Δ(high)] − E[Δ(low)], paired on pair_id. m: one config, one δ."""
-    sub = m[(m.high_condition == family) & m.condition.isin(["low", family])]
-    d = sub.pivot_table(index="pair_id", columns="condition", values="Delta").dropna()
-    diff = d[family] - d["low"]
+    diff = _pair_diff(m, family)
     return bootstrap_mean(diff.to_numpy(), diff.index.to_numpy(), b, seed, alpha)
 
 
 def matched_interaction(m, family, metric="logit_margin", n_bins=5, b=2_000, seed=0, alpha=0.05):
-    """Δ_interaction comparing high and low prompts with similar δ=0 baselines.
+    """Δ_interaction comparing high and low prompts with similar δ=0 baselines (Loftus 1978).
 
-    Bins are quantiles of the pooled baseline; within-bin differences are weighted by the
-    number of high prompts, i.e. low prompts are reweighted to the high baseline distribution.
-    Addresses removable interactions (Loftus 1978) from the two conditions starting at
-    different points on the scale.
+    Bins are quantiles of the pooled baseline; within-bin differences are weighted by the number
+    of high prompts, i.e. low prompts are reweighted to the high baseline distribution.
     """
     sub = m[(m.high_condition == family) & m.condition.isin(["low", family])].copy()
     base = f"{metric}_0"
@@ -55,8 +58,7 @@ def matched_interaction(m, family, metric="logit_margin", n_bins=5, b=2_000, see
     sub["high"] = sub.condition == family
 
     def stat(s):
-        g = s.groupby(["bin", "high"]).Delta.agg(["mean", "size"]).unstack("high")
-        g = g.dropna()
+        g = s.groupby(["bin", "high"]).Delta.agg(["mean", "size"]).unstack("high").dropna()
         if g.empty:
             return np.nan
         w = g[("size", True)]
@@ -128,7 +130,7 @@ def verdict(result, sesoi):
 
 
 def intrusion_rate(df):
-    """Fraction of errors that returned another record's value (proposal §3.2)."""
+    """Fraction of errors that returned another record's value."""
     errors = ~df.correct.astype(bool)
     return float(df.intrusion[errors].mean()) if errors.any() else np.nan
 
@@ -149,20 +151,12 @@ def interaction_table(df, metric="logit_margin", sesoi_fracs=(0.1, 0.2, 0.3), b=
                 d = g[(g.high_condition == family) & (g.condition == c)]
                 if len(d):
                     r = bootstrap_mean(d.Delta, d.pair_id, b, seed)
-                    row.update({f"Delta_{c if c != family else 'high'}": r["estimate"],
-                                f"Delta_{c if c != family else 'high'}_lo": r["lo"],
-                                f"Delta_{c if c != family else 'high'}_hi": r["hi"]})
+                    col = "Delta_high" if c == family else f"Delta_{c}"
+                    row.update({col: r["estimate"], f"{col}_lo": r["lo"], f"{col}_hi": r["hi"]})
             for f in sesoi_fracs:
                 row[f"verdict_{int(f * 100)}pct"] = verdict(res, f * gap)
             rows.append(row)
     return pd.DataFrame(rows)
-
-
-def _pair_diff(m, family):
-    """Per pair Δ(high) − Δ(low) for one config and δ."""
-    sub = m[(m.high_condition == family) & m.condition.isin(["low", family])]
-    d = sub.pivot_table(index="pair_id", columns="condition", values="Delta").dropna()
-    return d[family] - d["low"]
 
 
 def vs_random(df, family, delta, metric="logit_margin", target="retrieval", b=B, seed=0):
@@ -209,7 +203,7 @@ def patch_effect(df, family, metric="logit_margin", head_set="retrieval", b=B, s
     out = {"family": family, "metric": metric, "gain": float(gain.mean()), "gain_lo": float(gain_lo),
            "gain_hi": float(gain_hi), "gap": float(gap.mean()), "gap_lo": float(gap_lo), "gap_hi": float(gap_hi),
            "share": np.nan, "lo": np.nan, "hi": np.nan, "n_pairs": len(w)}
-    # A share of a gap that may be zero is meaningless; only report it when the gap is clearly positive.
+    # the share is only meaningful when the gap is clearly positive
     if gap_lo > 0:
         ratio = np.divide(gain_b, gap_b, out=np.full(b, np.nan), where=gap_b != 0)
         lo, hi = np.nanquantile(ratio, [0.025, 0.975])
@@ -237,8 +231,7 @@ def bh(p):
 
 
 def exp1_per_head(heads, family, metric="sink_rel", b=B, seed=0):
-    """Per head: paired mean of metric(high) − metric(low) at δ=0, with CI over pairs,
-    sign-flip p-value, and BH q-value across heads."""
+    """Per head: paired metric(high) − metric(low) at δ=0, CI over pairs, sign-flip p, BH q."""
     sub = heads[(heads.high_condition == family) & heads.condition.isin(["low", family]) & (heads.delta == 0)]
     rows = []
     for (layer, head), g in sub.groupby(["layer", "head"]):

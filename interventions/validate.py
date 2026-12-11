@@ -1,4 +1,4 @@
-"""PLAN.md §5: validation of the δ hook on the real model (GPU). Prints PASS/FAIL per check.
+"""Validation of the δ hook on the real model (GPU). Prints PASS/FAIL per check.
 
   V1 δ = 0 with hooks == no hooks (bitwise)
   V2 TransformerLens logits ≈ Hugging Face logits
@@ -8,7 +8,7 @@
   V6 achieved sink weight = closed form (add, single layer) / target (set_ratio, set_target)
   V7 with the sink's value zeroed, output scaling == δ edit
   V8 no NaNs at δ = −∞ (answer row and all-queries perplexity mode)
-Also prints hook shapes and sink value norms (PLAN §3.3) for the selected heads.
+Also prints hook shapes and sink value norms for the selected heads.
 
 Usage: python interventions/validate.py --model qwen2.5-1.5b [--top 8]
 """
@@ -38,7 +38,7 @@ def main():
     p.add_argument("--heads", nargs="+", help="layer,head pairs (if the model has no retrieval_scores.json yet)")
     args = p.parse_args()
 
-    rows, tok = util.dev_prompts(args.model, args.n_records, pairs=2, sink_positions=args.sink_positions)
+    rows, _ = util.dev_prompts(args.model, args.n_records, pairs=2, sink_positions=args.sink_positions)
     rows = rows[:4]
     model = util.load_tl(args.model)
     device = model.cfg.device
@@ -65,8 +65,7 @@ def main():
 
     def run(iv):
         with torch.inference_mode():
-            out = model.run_with_hooks(tokens, fwd_hooks=iv.tl_hooks(n_layers)).float()
-        return out
+            return model.run_with_hooks(tokens, fwd_hooks=iv.tl_hooks(n_layers)).float()
 
     # V1
     iv0 = Intervention(plans=build_plans(heads, keys, 0.0), n_heads=n_heads)

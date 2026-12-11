@@ -1,8 +1,5 @@
-"""Summarise a pilot run directory with analysis/stats.py (pilot only; calibration prompts).
-
-Merges shard files, then prints: baseline accuracy/margin, the δ sweep (Δ by condition and
-Δ_interaction with 95% CIs), accuracy/intrusion/sink weight by δ, where attention goes, controls at
-selected δ, random-set comparison, patching, perplexity, and the Exp 1 sink-score difference.
+"""Summarise a run.py output directory (merges shards): baseline, δ sweep, controls, random sets,
+patching, perplexity and Exp 1. `load` is shared by the other analysis scripts.
 
 Usage: python interventions/analyze_pilot.py interventions/results/pilot_mixedN8_top16 [--b 2000]
 """
@@ -52,10 +49,7 @@ def main():
     print(f"\n## δ sweep, retrieval heads, logit margin ({fam} family): Δ low / Δ high / Δ nodist, Δ_interaction [95% CI]")
     for d, g in m.groupby("delta"):
         g = g[g.high_condition == fam]
-        parts = []
-        for c in ["low", fam, "nodist"]:
-            x = g[g.condition == c]
-            parts.append(f"{x.Delta.mean():+.3f}")
+        parts = [f"{g[g.condition == c].Delta.mean():+.3f}" for c in ["low", fam, "nodist"]]
         print(f"  δ={d:+5g}: Δ {' / '.join(parts)}   interaction {fmt(stats.interaction(g, fam, b=a.b))}")
 
     print(f"\n## Accuracy / intrusion rate (of errors) / sink weight by δ ({fam} family, retrieval heads)")

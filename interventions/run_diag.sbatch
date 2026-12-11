@@ -1,6 +1,6 @@
 #!/bin/bash
-# Head diagnostic (diag_heads.py). Submit from the repo root; everything after the script name goes to diag_heads.py:
-#   sbatch interventions/run_exp.sbatch --model qwen2.5-1.5b --prompts ... --out interventions/results/<name>
+# Head diagnostic (diag_heads.py). Submit from the repo root; arguments go to diag_heads.py:
+#   sbatch interventions/run_diag.sbatch --model qwen2.5-1.5b --prompts ... --heads 14,3 27,0
 #SBATCH -J iv-diag
 #SBATCH -p mit_normal_gpu
 #SBATCH --gres=gpu:l40s:1

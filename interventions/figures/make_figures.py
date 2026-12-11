@@ -14,6 +14,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.patches import Patch
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE
@@ -61,7 +62,6 @@ def fig_attention():
     axes[0].invert_yaxis()
     for ax in axes:
         ax.set_xlabel("similar − twin")
-    from matplotlib.patches import Patch
     fig.legend([Patch(color=NOD), Patch(color=NOD, alpha=0.4)], ["lexical", "semantic"],
                loc="upper center", ncol=2, bbox_to_anchor=(0.5, 1.07))
     fig.tight_layout()

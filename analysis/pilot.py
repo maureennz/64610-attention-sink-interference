@@ -1,8 +1,7 @@
-"""Small local pilot of Exp 1, the δ sweep, patching and perplexity with plain HF.
+"""Small local run of Exp 1, the δ sweep, patching and perplexity with plain HF eager attention.
 
-A stand-in for the real runner (Person D) so the analysis can be tried on real model outputs;
-delete once real runs exist. δ is added to the sink's pre-softmax score of the chosen heads at the
-answer position only (all positions for perplexity).
+δ is added to the sink's pre-softmax score of the chosen heads at the answer position only
+(all positions for perplexity). The full experiments use interventions/run.py.
 
 Usage: python analysis/pilot.py --out analysis/pilot_out --pairs 12 --n-records 24
 """
@@ -46,7 +45,6 @@ def attention(module, query, key, value, attention_mask, scaling, dropout=0.0, *
             else:
                 w[:, heads, -1, s] += delta.to(w.dtype)
             last[:, heads, s] += delta.float()
-    last = last.cpu()
     CAPTURE[module.layer_idx] = last.cpu()
     p = torch.softmax(w, dim=-1, dtype=torch.float32).to(query.dtype)
     return torch.matmul(p, v).transpose(1, 2).contiguous(), p
@@ -103,12 +101,12 @@ def main():
     args = p.parse_args()
 
     _load_prompt_code()
-    from common import MODELS
-    from generate import Filler, PromptGenerator, Vocabulary, load_sink_positions, load_tokenizer
-    from common import load_filler_sentences
     import json
+
     import metrics
     import perplexity
+    from common import MODELS, load_filler_sentences
+    from generate import Filler, PromptGenerator, Vocabulary, load_sink_positions, load_tokenizer
     from transformers import AutoModelForCausalLM
 
     install()
@@ -187,7 +185,7 @@ def main():
             print(f"{name} δ={delta:g} done at {time.time() - t0:.0f}s", flush=True)
 
     # Matched sink-weight patching: give each high prompt its low partner's per-head sink weight.
-    low_of = {(r["pair_id"]): i for i, r in enumerate(rows) if r["condition"] == "low"}
+    low_of = {r["pair_id"]: i for i, r in enumerate(rows) if r["condition"] == "low"}
     high = [i for i, r in enumerate(rows) if r["condition"] == r["high_condition"]]
     eps = 1e-6
     for k in range(0, len(high), args.batch):

@@ -1,4 +1,4 @@
-"""Fake results/head_stats/ppl tables in the agreed schema, with a planted interaction.
+"""Fake results/head_stats/ppl tables in the results schema, with a planted interaction.
 
 Retrieval heads, control none: weakening the sink (δ < 0) raises the margin by
 SLOPE[cond] * -δ, so the planted Δ_interaction at δ is (0.45 - 0.15) * -δ.

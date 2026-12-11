@@ -1,11 +1,8 @@
-"""Turn the agreed head selection into plain [layer, head] lists that interventions/run.py --heads
-accepts, so Exp 1 and Exp 2 use the same heads.
+"""Write a head selection as plain [layer, head] lists for interventions/run.py --heads.
 
-Input: heads/results/<model>/head_scores/scores_low_nodist.json (shared rule, 2026-12-03; `retrieval_heads`)
-or the older head_sets.json. Needle list from --needle (retrieval_scores.json) if not in the input.
-Writes retrieval.json and needle.json; with --calib-head-stats (heads/runs/<model>/calib_head_stats.parquet)
-also sink_rising.json / sink_falling.json: retrieval heads split by the sign of their calib lex sink_rel change.
-Random sets: run interventions/heads.py --heads <out>/retrieval.json --n-random 20 (layer-matched).
+Input: a JSON with `retrieval_heads` (e.g. head_scores/scores_low_nodist.json) or `head_sets`.
+With --calib-head-stats, also writes sink_rising.json / sink_falling.json: retrieval heads split by
+the sign of their calibration-split sink_rel change from low to high.
 
 Usage: python analysis/head_lists.py heads/results/qwen2.5-1.5b/head_scores/scores_low_nodist.json \
     --needle heads/results/qwen2.5-1.5b/retrieval_scores.json --out analysis/head_lists/qwen2.5-1.5b

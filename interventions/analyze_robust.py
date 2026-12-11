@@ -1,10 +1,8 @@
-"""Final Exp 2 robustness: raw / margin-matched / baseline-adjusted / log-odds / accuracy interactions.
+"""Exp 2 robustness: raw / margin-matched / baseline-adjusted / log-odds / accuracy interactions.
 
     python interventions/analyze_robust.py   (from the repo root; reads interventions/results/final_exp2_<model>)
 """
-import sys, glob
-from pathlib import Path
-import numpy as np, pandas as pd
+import sys
 sys.path.insert(0, "analysis"); sys.path.insert(0, "interventions")
 import stats
 from analyze_pilot import load

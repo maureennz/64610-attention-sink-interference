@@ -1,17 +1,10 @@
-"""Paired key-value binding prompts (Person A).
+"""Paired key-value retrieval prompts.
 
-Each prompt is: fixed prefix, N records ("The code for blue falcon is harbor.") spread through
-WikiText filler, then a question about one record. Prompts come in pairs that share everything
-except the distractor keys:
-  low     distractor keys share no token and no category with the target key
-          (--low-partner matched: they also repeat among themselves the way the high keys do)
-  lex     distractor keys share one token with the target key
-  sem     distractor keys share the target noun's category, but no token
-  nodist  the pair's target record alone; distractor records are replaced by filler
-Every pair is (low, lex, nodist) or (low, sem, nodist), joined on pair_id.
-
-Prompts are built by concatenating token ids, so `tokens` is what the model must be fed and every
-stored position is exact. `text` is only the decoded form for reading.
+Each prompt is a fixed prefix, N records ("The code for blue falcon is harbor.") spread through
+WikiText filler, and a question about one record. Each pair_id holds three prompts that differ
+only in the distractor keys: low (unrelated), lex or sem (similar to the target), and nodist
+(distractor records replaced by filler). Prompts are built from token ids, so feed `tokens`,
+not `text`.
 
 Usage (from the repo root):
   python data/generate.py --model qwen2.5-1.5b --split calib --pairs 100 --n-records 4 8 12 16 24 32
@@ -23,8 +16,7 @@ import random
 import sys
 from pathlib import Path
 
-# heads/common.py pins the models and fixes the BOS and filler conventions; reusing it keeps the
-# sink at the position Person C measured.
+# Shared model pins and BOS/filler conventions, so the sink stays where heads/ measured it.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "heads"))
 from common import MODELS, bos_ids, encode, load_filler_sentences  # noqa: E402
 
@@ -69,20 +61,18 @@ class Filler:
         while len(out) < n_tokens:
             out.extend(allowed[i % len(allowed)])
             i += 1
-        # Trim the front, not the back, so whatever follows (a record or the question) comes
-        # after a complete sentence.
+        # Trim the front so whatever follows comes after a complete sentence.
         return out[len(out) - n_tokens:]
 
 
 class PromptGenerator:
     PREFIX = "The following text contains codes for several items. A question about one of them comes at the end."
     RECORD = (" The code for", " is", ".")
-    # The answer prefix repeats the record wording so the next token is the value token itself,
-    # with the same id it has inside the record.
+    # The answer prefix repeats the record wording so the next token is the value id itself.
     QUESTION = ("\n\nQuestion: What is the code for", "?\nAnswer: The code for", " is")
     HIGH_CONDITIONS = ("lex", "sem")
     KEY_LEN = 2
-    # Calib and eval pair_ids must not collide, since results are joined on pair_id without split.
+    # Keeps calib and eval pair_ids disjoint.
     PAIR_ID_OFFSET = {"eval": 0, "calib": 1_000_000}
 
     def __init__(self, model_key, tokenizer, vocab, filler, sink_positions,
@@ -124,8 +114,7 @@ class PromptGenerator:
     def sample_facts(self, n_records, high_condition, target_slot, rng):
         """Keys and values in record order. The low and high keys differ only at distractor slots."""
         n_distractors = n_records - 1
-        # The target category must be able to supply every sem distractor; lex pairs use the same
-        # rule so the two kinds of pair draw targets from the same categories.
+        # Lex pairs use the same rule as sem so both draw targets from the same categories.
         eligible = sorted(c for c, nouns in self.vocab.categories.items() if len(nouns) >= n_records)
         if not eligible:
             raise ValueError(f"no category has {n_records} single-token nouns; lower N or extend vocab.json")
@@ -138,20 +127,18 @@ class PromptGenerator:
         if not other_categories:
             raise ValueError(f"need two categories with {n_records} single-token nouns; lower N or extend vocab.json")
         if matched:
-            # One other category for the whole low list, so low and sem lists are equally
-            # homogeneous and differ only in whether that category is the target's.
+            # A single other category, so the low list is as homogeneous as the sem list.
             other_categories = [rng.choice(other_categories)]
         other_nouns = [w for c in other_categories for w in self.vocab.categories[c]]
         other_modifiers = [m for m in self.vocab.modifiers if m != target_modifier]
-        # One spare of each: the word the matched low list repeats in place of the target's word.
+        # The spare is the word a matched low list repeats in place of the target's word.
         *low_nouns, repeated_noun = rng.sample(other_nouns, n_distractors + 1)
         *low_modifiers, repeated_modifier = rng.sample(other_modifiers, n_distractors + 1)
         same_category = [w for w in self.vocab.categories[category] if w != target_noun]
         sem_nouns = rng.sample(same_category, n_distractors)
 
         if high_condition == "sem":
-            # --sem-share-modifier: every distractor (low and sem) takes the target's modifier, so the
-            # modifier no longer identifies the target and only the noun's category differs in a pair.
+            # With --sem-share-modifier the modifier no longer identifies the target.
             modifiers = [target_modifier] * n_distractors if self.sem_share_modifier else low_modifiers
             low_keys = list(zip(modifiers, low_nouns))
             high_keys = list(zip(modifiers, sem_nouns))
@@ -159,9 +146,8 @@ class PromptGenerator:
             share_first = {"first": [True] * n_distractors, "second": [False] * n_distractors,
                            "mixed": [d % 2 == 0 for d in range(n_distractors)]}[self.lex_share]
             low_keys, high_keys = [], []
-            # A lex key and its low partner differ in exactly one word: the target's word in lex,
-            # and in low either an unrelated word (random) or one word repeated down the list
-            # (matched), which keeps the amount of within-list repetition equal across the pair.
+            # A lex key and its low partner differ in one word: the target's word in lex, and in
+            # low an unrelated word (random) or one word repeated down the list (matched).
             for first, modifier, noun in zip(share_first, low_modifiers, low_nouns):
                 if first:
                     low_keys.append((repeated_modifier if matched else modifier, noun))
@@ -184,8 +170,7 @@ class PromptGenerator:
         values = facts["values"]
         target_key = facts["low"][target_slot]
 
-        # Filler must not contain any key or value token of either prompt, otherwise it would add
-        # unrecorded copies of the answer or extra lexical matches for the query.
+        # Filler must not contain any key or value token, or it would add extra matches.
         used_words = {w for cond in ("low", high_condition) for key in facts[cond] for w in key} | set(values)
         allowed = self.filler.avoiding(self.surface_ids(used_words))
 
@@ -235,8 +220,7 @@ class PromptGenerator:
                 "text": self.tokenizer.decode(tokens),
                 "tokens": tokens,
                 "target_value_id": value_ids[target_slot],
-                # Kept for nodist too (where these values are absent from the context) so the
-                # logit margin is taken over the same candidate set as in the rest of the pair.
+                # Kept for nodist so the margin uses the same candidates across the pair.
                 "distractor_value_ids": [v for s, v in enumerate(value_ids) if s != target_slot],
                 "key_positions": [[record_starts[s] + self.key_offset + k for k in range(self.KEY_LEN)]
                                   for s in present],
@@ -269,8 +253,7 @@ class PromptGenerator:
         assert low["key_positions"][low["target_slot"]] == nodist["key_positions"][0]
 
     def generate(self, split, n_records, pairs_per_condition):
-        # Facts get their own stream, independent of the tokenizer, so a pair_id names the same
-        # records in every model as long as the vocabulary was filtered with the same tokenizers.
+        # Facts get their own stream so a pair_id names the same records in every model.
         facts_rng = random.Random(f"{self.seed}/{split}/{n_records}/facts")
         filler_rng = random.Random(f"{self.seed}/{split}/{n_records}/filler")
         rows = []
@@ -313,7 +296,7 @@ def main():
     p.add_argument("--sem-share-modifier", action="store_true",
                    help="sem pairs: all distractors take the target's modifier (removes the modifier shortcut)")
     p.add_argument("--low-partner", default="random", choices=["random", "matched"],
-                   help="random: unrelated low keys (the proposal); matched: low keys repeat like the high keys")
+                   help="random: unrelated low keys; matched: low keys repeat like the high keys")
     p.add_argument("--sink-positions", type=int, nargs="+")
     p.add_argument("--seed", type=int, default=0)
     args = p.parse_args()
@@ -333,14 +316,14 @@ def main():
 
     out_dir = data_dir / "prompts" / args.model
     out_dir.mkdir(parents=True, exist_ok=True)
+    # Prompts built with different vocab_models hold different records.
+    vocab_models = sorted(set(args.vocab_models))
     for n_records in args.n_records:
         rows = generator.generate(args.split, n_records, args.pairs)
         path = out_dir / f"{args.split}_N{n_records}.jsonl"
         with open(path, "w") as f:
             for row in rows:
-                # Which tokenizers filtered the word pools: prompts built from different sets hold
-                # different records and must not be mixed or compared across models.
-                row["vocab_models"] = sorted(set(args.vocab_models))
+                row["vocab_models"] = vocab_models
                 f.write(json.dumps(row) + "\n")
         print(f"wrote {len(rows)} prompts to {path}")
 

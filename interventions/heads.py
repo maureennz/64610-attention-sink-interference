@@ -1,8 +1,4 @@
-"""Head sets for the interventions (PLAN.md §2, §3.1).
-
-Random control sets copy the target set's per-layer head counts (layer-matched, as in Wu et al.'s
-random-head ablations) and are drawn from heads outside an exclusion list (by default every NIAH
-head with retrieval score ≥ 0.1, not just the ones in the target set).
+"""Layer-matched random head sets (control for the retrieval heads), drawn outside an exclusion list.
 
 Usage: python interventions/heads.py --model qwen2.5-1.5b --heads <file|model> [--top 16] --n-random 20
 """
@@ -17,12 +13,10 @@ import util
 
 
 def layer_matched_random_sets(target, n_layers, n_heads, n_sets, exclude=(), seed=0, match="nearest"):
-    """n_sets lists of (layer, head), each with the same per-layer counts as `target`.
+    """n_sets lists of (layer, head) with the same per-layer counts as `target`.
 
-    match="exact": every head comes from the same layer as the target head it replaces (raises if a
-    layer has too few eligible heads). match="nearest": same layer when possible, otherwise the
-    nearest layer (ties broken randomly) that still has eligible heads. In Qwen2.5-1.5B, layer 27
-    holds 10 of the 12 NIAH heads, so exact matching is impossible for large target sets.
+    match="nearest" falls back to the nearest layer with free heads when a layer runs out
+    (e.g. layer 27 of Qwen2.5-1.5B holds 10 of its 12 NIAH heads); "exact" raises instead.
     """
     rng = random.Random(seed)
     banned = set(map(tuple, exclude)) | set(map(tuple, target))
@@ -55,7 +49,7 @@ def exact_layer_fraction(target, sets):
 
 
 def overlap_stats(sets):
-    """Mean and max Jaccard overlap between pairs of sets (reported, PLAN §3.1)."""
+    """Mean and max Jaccard overlap between pairs of sets."""
     js = [len(set(a) & set(b)) / len(set(a) | set(b)) for a, b in combinations(sets, 2)]
     return {"mean_jaccard": sum(js) / len(js), "max_jaccard": max(js)} if js else {}
 
@@ -74,7 +68,7 @@ def main():
     args = p.parse_args()
 
     target = util.load_heads(args.heads or args.model, top=args.top)
-    exclude = util.load_heads(args.model)  # all NIAH heads ≥ threshold
+    exclude = util.load_heads(args.model)
     sets = layer_matched_random_sets(target, args.n_layers, args.n_heads, args.n_random, exclude, args.seed,
                                      args.match)
     out = {"model": args.model, "target": target, "exclude": exclude, "seed": args.seed, "match": args.match,

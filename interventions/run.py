@@ -1,27 +1,24 @@
-"""Experiment runner for research question 2 (PLAN.md §1, §3, §4, §7).
+"""Experiment runner for the δ intervention (Exp 2) plus the Exp 1 per-head table.
 
-One clean pass (δ = 0) per prompt supplies: the δ = 0 baseline rows of every configuration, the
-Exp 1 per-head table, the non-sink token choice, the patching targets and the sink value norms.
-Then each configuration is run at every non-zero setting.
+One clean pass (δ = 0) gives every configuration's baseline rows, the Exp 1 head table, the non-sink
+control tokens, the patching targets and the sink value norms. Then each configuration is swept:
 
-Configurations (rows of `results`, keyed by experiment / head_set / control as analysis/stats.py
-expects; every configuration gets its own δ = 0 rows):
-
+  part            experiment  head_set   control
   main            exp2        retrieval  none           δ grid
   random          exp2        random_k   none           --random-deltas
-  nonsink         exp2        retrieval  nonsink        δ grid on the top filler token (per prompt)
-  nonsink_punct   exp2        retrieval  nonsink_punct  δ grid on the top punctuation token
-  output_scale    exp2        retrieval  output_scale   δ grid, attention untouched (D2, §3.3)
-  ratio           exp2_ratio  retrieval  none           sink weight × c; `delta` = log c, `ratio` = c (D4)
-  patch           patch / patch_precomputed             high prompts get low partner's sink weights (§4)
+  nonsink         exp2        retrieval  nonsink        δ on the top filler token (per prompt)
+  nonsink_punct   exp2        retrieval  nonsink_punct  δ on the top punctuation token
+  output_scale    exp2        retrieval  output_scale   δ grid, attention untouched
+  distractor      exp2        retrieval  distractor     δ on the distractor values (positive control)
+  ratio           exp2_ratio  retrieval  none           sink weight × c; `delta` = log c, `ratio` = c
+  patch           patch / patch_precomputed             high prompts get the low partner's sink weights
+  ppl             separate table (ppl.parquet)          δ at all queries
 
-exp2_ratio and patch_precomputed rows go to results_extra.parquet (same columns; to analyse them with
-analysis/stats.py, pass that table on its own or concatenated with the δ = 0 rows it already has).
-  ppl             separate table                        δ at all queries (§3.5)
+exp2_ratio and patch_precomputed rows go to results_extra.parquet.
 
 Usage:
-  python interventions/run.py --model qwen2.5-1.5b --prompts data/prompts/qwen2.5-1.5b/eval_N32.jsonl \
-      --heads heads/results/qwen2.5-1.5b/retrieval_scores.json --top 16 --out interventions/results/qwen_eval
+  python interventions/run.py --model qwen2.5-1.5b --prompts data/prompts/qwen2.5-1.5b/eval_N8.jsonl \
+      --heads interventions/head_sets/qwen2.5-1.5b_final.json --out interventions/results/<name>
   python interventions/run.py --dev 4 ...        # small generated prompt set for testing
 """
 import argparse
@@ -63,7 +60,7 @@ class Runner:
         if args.n_shards > 1:
             self.rows = [r for r in self.rows if r["pair_id"] % args.n_shards == args.shard]
         lens = {len(r["tokens"]) for r in self.rows}
-        assert len(lens) == 1, f"prompts must share one length for unpadded batching (D10), got {lens}"
+        assert len(lens) == 1, f"prompts must share one length for unpadded batching, got {lens}"
         self.sink = self.rows[0]["sink_positions"]
         assert all(r["sink_positions"] == self.sink for r in self.rows)
 
@@ -73,7 +70,7 @@ class Runner:
         self.masks = []
         for r in self.rows:
             m = metrics.region_masks(r, metrics.punct_positions(r["tokens"], self.tok), plen)
-            # punctuation inside the filler region only (not prefix, records or question): PLAN §3.2
+            # punctuation inside the filler region only (not prefix, records or question)
             region = np.zeros(len(r["tokens"]), bool)
             region[plen:r["question_start"]] = True
             for s, e in r["record_spans"]:
@@ -97,7 +94,6 @@ class Runner:
         self.results, self.head_stats = [], []
         self.batches = [list(range(i, min(i + args.batch, len(self.rows)))) for i in range(0, len(self.rows), args.batch)]
 
-    # ---- forward passes -------------------------------------------------------------------
     def forward(self, idx, plans=None, extra_hooks=(), record_all=False):
         iv = Intervention(plans=plans or {}, n_heads=self.n_heads,
                           record_layers=None if record_all else self.layers_needed)
@@ -111,13 +107,12 @@ class Runner:
             return torch.tensor([self.sink] * len(idx))
         return torch.tensor([[positions[i]] for i in idx])
 
-    # ---- rows -------------------------------------------------------------------------------
     def add_rows(self, idx, logits, iv, head_set, experiment, control, delta, intervened, ratio=np.nan):
         hl = self.head_sets[head_set]
         scores = iv.answer_scores(hl)  # [b, nh, S]
         for j, i in enumerate(idx):
             r = self.rows[i]
-            avg, heads = self.metrics.attention_metrics(scores[j], r, self.masks[i])
+            avg, _ = self.metrics.attention_metrics(scores[j], r, self.masks[i])
             row = {**{c: r[c] for c in IDENT}, "experiment": experiment, "head_set": head_set, "control": control,
                    "intervened_pos": intervened[i] if isinstance(intervened, dict) else intervened,
                    "delta": delta, "ratio": ratio,
@@ -126,8 +121,7 @@ class Runner:
             self.results.append(row)
 
     def add_head_stats(self, idx, iv):
-        """Exp 1 per-head table at δ = 0 for ALL heads (from the clean pass, no extra forwards), so Exp 1
-        can be analysed for any head set later. `in_<set>` columns mark membership of the run's head sets."""
+        """Exp 1 per-head table at δ = 0 for all heads; `in_retrieval` marks the run's head set."""
         all_heads = [(l, h) for l in range(self.n_layers) for h in range(self.n_heads)]
         scores = iv.answer_scores(all_heads)  # [b, L*H, S]
         member = {"in_retrieval": set(self.heads)}
@@ -141,7 +135,6 @@ class Runner:
                                         **{k: (layer, head) in v for k, v in member.items()}, **h,
                                         "git_commit": self.commit, "timestamp": self.stamp})
 
-    # ---- clean pass -------------------------------------------------------------------------
     def clean_pass(self):
         """δ = 0 for every prompt; stores per-prompt sink weights, top non-sink tokens, value norms."""
         a = self.args
@@ -188,7 +181,6 @@ class Runner:
         self.value_norms = pd.DataFrame([{"model": a.model, "layer": l, "head": h, "sink_v_over_mean_v": float(np.mean(v))}
                                          for (l, h), v in sorted(vnorm.items())])
 
-    # ---- sweeps -----------------------------------------------------------------------------
     def sweep(self, head_set, deltas, control="none", experiment="exp2", mode="add"):
         hl = self.head_sets[head_set]
         for d in deltas:
@@ -213,9 +205,7 @@ class Runner:
             self.log(f"{experiment} {head_set} {control} {mode} {d:g}")
 
     def distractor_keys(self, idx, d):
-        """Keys = each prompt's distractor value positions (padded by repetition; duplicates are harmless
-        since the edit writes the same value). Prompts without distractors (nodist) get the sink with δ = 0,
-        i.e. no change. Returns keys [b, nk], value [b], intervened {row: first distractor position or -1}."""
+        """Distractor value positions as keys, padded by repetition; nodist prompts get the sink with δ = 0."""
         pos = {i: [int(v) for v in np.flatnonzero(self.masks[i]["distractors"])] for i in idx}
         nk = max(1, max(len(v) for v in pos.values()))
         keys, value, intervened = [], [], {}
@@ -232,11 +222,11 @@ class Runner:
         low = {self.rows[i]["pair_id"]: i for i in range(len(self.rows)) if self.rows[i]["condition"] == "low"}
         high = [i for i, r in enumerate(self.rows) if r["condition"] == r["high_condition"] and r["pair_id"] in low]
         eps = 1e-6
+        logit = lambda p: np.log(p) - np.log1p(-p)
         for k in range(0, len(high), self.args.batch):
             idx = high[k:k + self.args.batch]
             target = np.clip(np.stack([self.clean_sink_w[low[self.rows[i]["pair_id"]]] for i in idx]), eps, 1 - eps)
             a_high = np.clip(np.stack([self.clean_sink_w[i] for i in idx]), eps, 1 - eps)
-            logit = lambda p: np.log(p) - np.log1p(-p)
             for experiment, mode, value in [("patch", "set_target", target),
                                             ("patch_precomputed", "add", logit(target) - logit(a_high))]:
                 logits, iv = self.forward(idx, build_plans(self.heads, self.keys_for(idx), torch.tensor(value), mode=mode))
@@ -289,9 +279,7 @@ class Runner:
         out = Path(a.out)
         out.mkdir(parents=True, exist_ok=True)
         sfx = f"_shard{a.shard}" if a.n_shards > 1 else ""
-        # analysis/plots.py filters by head_set/control but not experiment, so the extra variants
-        # (fixed-fraction, precomputed patching) go in their own file to keep results.parquet in
-        # exactly the agreed schema.
+        # analysis/plots.py does not filter by experiment, so the extra variants get their own file
         res = pd.DataFrame(self.results)
         extra = res.experiment.isin(EXTRA_EXPERIMENTS)
         res[~extra].to_parquet(out / f"results{sfx}.parquet", index=False)

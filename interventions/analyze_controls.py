@@ -1,4 +1,7 @@
-"""#2 positive control, #3 seed-1 replication + pooled, #4 N = 16. Usage (repo root): python interventions/analyze_controls.py <label> <dir> [<dir> ...]"""
+"""Summary of the distractor positive control, seed-1 replication and N = 16 runs (dirs are pooled).
+
+    python interventions/analyze_controls.py <label> <dir> [<dir> ...]   (from the repo root)
+"""
 import sys
 import numpy as np, pandas as pd
 sys.path.insert(0, "analysis"); sys.path.insert(0, "interventions")

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Experiment runner (run.py). Submit from the repo root; everything after the script name goes to run.py:
+# Experiment runner (run.py). Submit from the repo root; arguments go to run.py:
 #   sbatch interventions/run_exp.sbatch --model qwen2.5-1.5b --prompts ... --out interventions/results/<name>
 #SBATCH -J iv-run
 #SBATCH -p mit_normal_gpu

@@ -1,4 +1,4 @@
-"""Shared helpers for the heads/ analysis: model loading, tokenization, filler text, paths."""
+"""Shared helpers: model loading, tokenization, filler text, output paths."""
 import json
 import random
 import re
@@ -7,7 +7,7 @@ from pathlib import Path
 import torch
 from transformer_lens.model_bridge import TransformerBridge
 
-# Short key -> (Hugging Face ID, pinned revision). Pinning keeps everyone on identical weights.
+# key -> (Hugging Face ID, pinned revision)
 MODELS = {
     "qwen2.5-1.5b": ("Qwen/Qwen2.5-1.5B", "8faed761d45a263340a0528343f099c05c9a4323"),
     "llama-3.2-1b": ("meta-llama/Llama-3.2-1B", "4e20de362430cd3b72f300e6b0f18e50e7166e08"),
@@ -17,12 +17,7 @@ RESULTS_DIR = Path(__file__).resolve().parent / "results"
 
 
 def load_model(key, device=None, dtype=torch.float32):
-    """Load a pinned model as a TransformerLens 4.x TransformerBridge.
-
-    The bridge keeps raw HF weights and eager attention, so attention scores match the HF model.
-    Compatibility mode (without weight processing) only adds the legacy hook names, e.g.
-    blocks.{l}.attn.hook_pattern.
-    """
+    """Load a pinned model as a TransformerBridge with raw HF weights (attention matches HF)."""
     hf_name, revision = MODELS[key]
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     model = TransformerBridge.boot_transformers(hf_name, revision=revision, device=device, dtype=dtype)
@@ -33,10 +28,9 @@ def load_model(key, device=None, dtype=torch.float32):
 
 
 def bos_ids(tokenizer):
-    """Special tokens the HF tokenizer prepends by default: [] for Qwen2.5, [<|begin_of_text|>] for Llama 3.
+    """Tokens the HF tokenizer prepends by default ([] for Qwen2.5, [<|begin_of_text|>] for Llama 3).
 
-    We mimic HF defaults rather than TransformerLens's prepend_bos, because which token sits at
-    position 0 is exactly what determines where the sink lands.
+    Used instead of TransformerLens's prepend_bos, since the token at position 0 determines where the sink lands.
     """
     return tokenizer("", add_special_tokens=True)["input_ids"]
 

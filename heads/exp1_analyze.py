@@ -1,19 +1,13 @@
-"""Exp 1 analysis on the EVAL split: do sink scores in retrieval heads rise from low to high similarity?
+"""Exp 1 analysis on the eval split: does sink attention in retrieval heads change from low to high similarity?
 
-Inputs: heads/runs/<model>/eval_{prompts,head_stats}.parquet (exp1_capture.py) and
-heads/results/<model>/head_sets.json (select_heads.py, calib only).
-
-Outputs:
-  heads/runs/<model>/exp1/results.parquet, head_stats.parquet   results-schema tables for analysis/
-  heads/results/<model>/exp1/  (small, committed)
-    accuracy.csv        eval accuracy / intrusion by condition (is there interference to explain?)
-    head_set.csv        set-average paired high - low change, CI over pairs, per set / family / metric
-    vs_random.csv       each set against 1000 size-matched random head sets (rank p, paired CI of the gap)
-    per_head.csv        per head (retrieval + needle heads): change, CI, sign-flip p, BH q
-    exp1_<set>.png/pdf  per-head figure (analysis/plots.fig_exp1, relative sink score)
-
-Metrics: sink_score (raw pre-softmax, the planned measure), sink_rel (= logit of sink_mass, immune to a
-uniform shift of all scores) and sink_mass. All at δ = 0, answer position, value-token convention.
+Reads heads/runs/<model>/eval_*.parquet and heads/results/<model>/head_sets.json. Writes to
+heads/results/<model>/exp1/:
+  accuracy.csv        accuracy / intrusion by condition
+  head_set.csv        set-average paired high - low change with bootstrap CI
+  vs_random.csv       each set against size-matched random head sets
+  per_head.csv        per-head change, CI, sign-flip p, BH q
+  exp1_<set>.png/pdf  per-head figure
+and results-schema tables to heads/runs/<model>/exp1/.
 
 Usage: python heads/exp1_analyze.py --model qwen2.5-1.5b
 """
@@ -33,11 +27,11 @@ METRICS = ["sink_score", "sink_rel", "sink_mass"]
 AVG_COLS = METRICS + ["qk_margin", "attn_target", "attn_distractors", "attn_punct", "attn_filler", "attn_other"]
 PROMPT_KEY = ["model", "pair_id", "condition", "high_condition", "split", "target_slot", "N"]
 B = 10_000
-N_RANDOM = 1_000  # size-matched random head sets for the rank test (Exp 2 uses random_0..9 from head_sets.json)
+N_RANDOM = 1_000
 
 
 def head_set_rows(heads, prompts, name, members):
-    """results-schema rows for one head set: head-averaged attention + the prompt's output metrics."""
+    """Results-schema rows for one head set: head-averaged attention plus output metrics."""
     sel = heads.set_index(["layer", "head"]).loc[members].reset_index()
     avg = sel.groupby(PROMPT_KEY, as_index=False)[AVG_COLS].mean()
     run = sel.drop_duplicates(PROMPT_KEY)[PROMPT_KEY + ["intervened_pos", "git_commit", "timestamp"]]
@@ -91,21 +85,18 @@ def main():
             sets[f"retrieval_{t}"] = members
     families = sorted(set(prompts.high_condition))
 
-    # Accuracy / intrusion by condition
     acc = prompts.groupby(["high_condition", "condition"]).agg(
         n=("correct", "size"), accuracy=("correct", "mean"), intrusion=("intrusion", "mean"),
         logit_margin=("logit_margin", "mean")).reset_index()
     acc.to_csv(res_dir / "accuracy.csv", index=False)
     print(acc.to_string(index=False))
 
-    # Results-schema tables
     results = pd.concat([head_set_rows(heads, prompts, k, v) for k, v in sets.items()], ignore_index=True)
     results.to_parquet(runs / "exp1" / "results.parquet", index=False)
     keep = set(sets["retrieval"]) | set(sets["needle"])
     hs = heads[[(l, h) in keep for l, h in zip(heads.layer, heads["head"])]]
     hs.to_parquet(runs / "exp1" / "head_stats.parquet", index=False)
 
-    # Set-average change
     rows = [{**stats.exp1_head_set(results, f, m, hset, b=B), "n_heads": len(sets[hset])}
             for hset in sets for f in families for m in METRICS]
     for r in rows:
@@ -114,9 +105,8 @@ def main():
     hsets = pd.DataFrame(rows)
     hsets.to_csv(res_dir / "head_set.csv", index=False)
 
-    # Each set vs N_RANDOM size-matched random sets drawn from heads outside it. A set's paired
-    # high - low change is the mean over its heads of each head's paired change, so random sets
-    # come from a [head, pair] matrix without rebuilding result rows.
+    # A set's paired change is the mean of its heads' paired changes, so random sets can be
+    # scored directly from a [head, pair] matrix.
     rng = np.random.default_rng(0)
     all_heads = sorted(set(zip(heads.layer, heads["head"])))
     vr = []
@@ -139,11 +129,10 @@ def main():
                            "random_q025": float(np.quantile(rand_means, 0.025)),
                            "random_q975": float(np.quantile(rand_means, 0.975)),
                            "diff": bs["estimate"], "lo": bs["lo"], "hi": bs["hi"], "n_random": N_RANDOM,
-                           # two-sided: share of random sets at least as extreme as the target set
                            "p_rank": float((1 + (np.abs(rand_means) >= abs(ret)).sum()) / (1 + N_RANDOM))})
     pd.DataFrame(vr).to_csv(res_dir / "vs_random.csv", index=False)
 
-    # Per head, with multiple-testing correction within (set, family, metric)
+    # Per head, BH correction within (set, family, metric)
     per = []
     for name in ["retrieval", "needle"]:
         sub = hs[[(l, h) in set(sets[name]) for l, h in zip(hs.layer, hs["head"])]]

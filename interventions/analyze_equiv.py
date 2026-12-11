@@ -1,7 +1,9 @@
-"""Equivalence (TOST, 90% CI inside ±SESOI) for the similarity interaction. SESOI = 10/20% of the interference gap.
-usage (repo root): python interventions/analyze_equiv.py <results dir> [<results dir> ...] (dirs are pooled; pair_ids must not collide)"""
+"""Equivalence tests (TOST, 90% CI inside ±SESOI) for the similarity interaction; SESOI = 10/20% of the gap.
+
+    python interventions/analyze_equiv.py <results dir> [<results dir> ...]   (from the repo root; dirs are pooled)
+"""
 import sys
-import numpy as np, pandas as pd
+import pandas as pd
 sys.path.insert(0, "analysis"); sys.path.insert(0, "interventions")
 import stats
 from analyze_pilot import load

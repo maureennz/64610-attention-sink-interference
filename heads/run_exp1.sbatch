@@ -1,7 +1,6 @@
 #!/bin/bash
-# Exp 1 end to end for one model: capture (GPU) -> head selection (calib) -> analysis (eval).
-# Submit from the repo root:  sbatch heads/run_exp1.sbatch [qwen2.5-1.5b] [N] [heads_file]
-# heads_file (optional): fixed retrieval set, e.g. interventions/head_sets/qwen2.5-1.5b_final.json
+# Exp 1 for one model: capture -> select heads (calib) -> analyze (eval).
+# From the repo root: sbatch heads/run_exp1.sbatch [model] [N] [heads_file]
 #SBATCH -J exp1
 #SBATCH -p mit_normal_gpu
 #SBATCH --gres=gpu:1

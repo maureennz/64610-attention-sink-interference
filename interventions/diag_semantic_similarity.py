@@ -1,17 +1,9 @@
-"""Diagnostic: within a prompt, does the model favour distractors whose noun is closer in meaning to the
-target's noun? (Calibration prompts from diag_semantic.py; predicts whether nearest-neighbour distractors
-would raise semantic interference.)
+"""Diagnostic: within a prompt, does the model favour distractors whose noun is closer to the target's?
 
-For every high-similarity prompt, each distractor record d has a value token v_d. We take
-  - preference(d) = logit of v_d at the answer position (how strongly the model leans to that record)
-  - similarity(d) = cosine similarity between the target noun and d's noun, from input-embedding
-    vectors of a model OTHER than the one tested (Llama-3.2-1B), and Qwen's own embeddings as a check.
-Statistics, bootstrapped over prompts:
-  - mean within-prompt Spearman correlation between similarity and preference (0 = no relation)
-  - logit of the most-similar distractor's value minus the least-similar's
-  - for errors: how often the intruding value belongs to the most-similar distractor (chance = 1/(N-1))
-The low-similarity prompts (other-category nouns, same modifier design) give the same statistics as a
-baseline, since similarity also varies there.
+Similarity is cosine similarity of input embeddings (Llama-3.2-1B, and the tested model as a check);
+preference is the distractor value's logit at the answer position. Reports, bootstrapped over prompts,
+the within-prompt Spearman correlation, the most- minus least-similar logit, and how often intrusions
+come from the most-similar distractor. Low-similarity prompts serve as a baseline.
 
 Usage: python interventions/diag_semantic_similarity.py --prompts <a.jsonl> [<b.jsonl> ...] --out <dir>
 """
@@ -33,7 +25,7 @@ def spearman(x, y):
     return float(np.corrcoef(rx, ry)[0, 1])
 
 
-def embedding_table(model_key, words, device):
+def embedding_table(model_key, words):
     """Unit-normalised input-embedding vector for each word (single token with a leading space)."""
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
@@ -66,7 +58,7 @@ def main():
 
     files = {Path(f).stem: util.load_prompts(f) for f in a.prompts}
     words = {k.split()[1] for rows in files.values() for r in rows for k in r["keys"]}
-    sims = {"llama": embedding_table("llama-3.2-1b", words, "cpu"), "qwen": embedding_table(a.model, words, "cpu")}
+    sims = {"llama": embedding_table("llama-3.2-1b", words), "qwen": embedding_table(a.model, words)}
     model = util.load_tl(a.model)
     report = {}
     for name, rows in files.items():

@@ -20,6 +20,11 @@ COND_STYLE = {"low": (BLUE, "o"), "high": (ORANGE, "s"), "nodist": (AQUA, "^")}
 CONFIG_STYLE = {("retrieval", "none"): (BLUE, "o", "retrieval heads"),
                 ("retrieval", "nonsink"): (ORANGE, "s", "non-sink token"),
                 ("retrieval", "output_scale"): (AQUA, "^", "output scaling")}
+REGIONS = [("sink_mass", "sink", BLUE, "o"), ("attn_target", "target value", ORANGE, "s"),
+           ("attn_distractors", "distractor values", AQUA, "^"), ("attn_punct", "punctuation", "#eda100", "D"),
+           ("attn_filler", "filler", "#e87ba4", "v"), ("attn_other", "other", "#008300", "P")]
+EXP1_LABEL = {"sink_rel": "relative sink score", "sink_score": "sink score", "sink_mass": "sink mass"}
+XLABEL = "δ added to sink score (negative = weaker sink)"
 INF_GAP = 1.5
 
 plt.rcParams.update({
@@ -39,9 +44,6 @@ def x_of(deltas):
     return np.where(np.isneginf(deltas), lo - INF_GAP, deltas)
 
 
-XLABEL = "δ added to sink score (negative = weaker sink)"
-
-
 def delta_axis(ax, deltas, zero_line=True):
     deltas = sorted(set(deltas) | {0.0})
     ax.set_xticks(x_of(deltas))
@@ -58,9 +60,6 @@ def watermark(fig, text):
 
 def families(df):
     return sorted(set(df.high_condition))
-
-
-EXP1_LABEL = {"sink_rel": "relative sink score", "sink_score": "sink score", "sink_mass": "sink mass"}
 
 
 def fig_exp1(heads, family_list, metric="sink_rel"):
@@ -218,11 +217,6 @@ def fig_ppl(ppl):
     ax.set_ylabel("WikiText-2 perplexity")
     ax.legend(loc="best", fontsize=7)
     return fig
-
-
-REGIONS = [("sink_mass", "sink", BLUE, "o"), ("attn_target", "target value", ORANGE, "s"),
-           ("attn_distractors", "distractor values", AQUA, "^"), ("attn_punct", "punctuation", "#eda100", "D"),
-           ("attn_filler", "filler", "#e87ba4", "v"), ("attn_other", "other", "#008300", "P")]
 
 
 def fig_attention_shift(results, family_list, head_set="retrieval", control="none"):

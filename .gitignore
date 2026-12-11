@@ -15,3 +15,8 @@ slurm-*.out
 
 # Regenerable experiment outputs (large parquet)
 heads/runs/
+
+paper/
+*.tex
+*.bib
+.DS_Store

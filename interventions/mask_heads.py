@@ -1,12 +1,7 @@
-"""Masking test for a candidate retrieval-head set (head-selection step 3).
+"""Masking test for a candidate retrieval-head set (calibration prompts only).
 
-Zeroes the selected heads' output at the answer position only (attention and all earlier positions
-untouched) and measures the drop in retrieval, compared with layer-matched random head sets of the
-same size (as in Wu et al.'s masking experiments). Calibration prompts only.
-
-Reported per set: mean change in logit margin and accuracy, on the conditions given (default: low
-and nodist, the prompts used to select heads; lex is reported too if present). The candidate set
-passes if its margin drop is larger than every random set's (rank p = 1/(K+1)).
+Zeroes the heads' output at the answer position and compares the drop in logit margin (low + nodist)
+with layer-matched random sets of the same size. The set passes if its drop beats every random set.
 --per-head also masks each head on its own.
 
 Usage:
@@ -17,7 +12,6 @@ import argparse
 import json
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 import torch
 

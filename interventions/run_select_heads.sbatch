@@ -1,6 +1,6 @@
 #!/bin/bash
-# Calibration-prompt retrieval-head scores (select_heads.py). Submit from the repo root; everything after the script name goes to select_heads.py:
-#   sbatch interventions/run_exp.sbatch --model qwen2.5-1.5b --prompts ... --out interventions/results/<name>
+# Retrieval-head scores on calibration prompts (select_heads.py). Submit from the repo root; arguments go to select_heads.py:
+#   sbatch interventions/run_select_heads.sbatch --model qwen2.5-1.5b --prompts ... --out <file>
 #SBATCH -J iv-heads
 #SBATCH -p mit_normal_gpu
 #SBATCH --gres=gpu:l40s:1

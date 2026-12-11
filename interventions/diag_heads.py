@@ -1,8 +1,6 @@
-"""Diagnostic: which record does a head attend to at the answer position, and why? (NOTES.md 2026-11-19)
+"""Diagnostic: does a head pick a record by key, or by position/template? (correctly answered prompts)
 
-Tests whether heads that score high on single-needle NIAH but low on our prompts (e.g. L14H3) select
-a record by *position* or *template* rather than by *key*. For each head, over correctly answered
-calibration prompts, it reports where the top-1 attention lands, as a record slot:
+For each head, where the top-1 attention at the answer position lands, as a record slot:
   p_target        top-1 on the target value token (= select_heads score)
   p_last/p_first  top-1 on the last / first record's value (recency / primacy)
   p_nearest       top-1 on the record nearest the question among non-targets
@@ -15,10 +13,10 @@ Chance level for p_target is 1/N.
 Usage: python interventions/diag_heads.py --model qwen2.5-1.5b --dev 30 --heads 14,3 27,0 19,3 ...
 """
 import argparse
-import json
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import torch
 
 import util
@@ -47,6 +45,7 @@ def main():
     else:
         rows = util.load_prompts(args.prompts)
     rows = [r for r in rows if r["condition"] in ("low", "lex", "sem")]
+
     import metrics
     model = util.load_tl(args.model)
     L, H = model.cfg.n_layers, model.cfg.n_heads
@@ -79,7 +78,6 @@ def main():
                              "key_selectivity": float(vw[t] / max(vw[others].mean(), 1e-9)),
                              "slot_corr": spearman(np.arange(n), vw)})
 
-    import pandas as pd
     df = pd.DataFrame(recs)
     out = []
     for (l, h), g in df.groupby(["layer", "head"], sort=False):

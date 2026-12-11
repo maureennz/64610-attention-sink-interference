@@ -1,5 +1,5 @@
 #!/bin/bash
-# PLAN.md §5 validation of the δ hook. Submit from the repo root:
+# Validation of the δ hook (validate.py). Submit from the repo root:
 #   sbatch interventions/run_validate.sbatch [qwen2.5-1.5b|llama-3.2-1b]
 #SBATCH -J iv-validate
 #SBATCH -p mit_normal_gpu

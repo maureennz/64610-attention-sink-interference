@@ -1,19 +1,15 @@
-"""Exp 1 forward passes: unmodified model (δ = 0), attention stats for every head at the answer position.
+"""Exp 1 capture: unmodified forward pass, attention stats for every head at the answer position.
 
-Writes to heads/runs/<model>/ (gitignored, regenerable):
-  <split>_prompts.parquet     one row per prompt: identifying columns + output metrics
-  <split>_head_stats.parquet  one row per prompt x head, for ALL heads (head_set = "all")
-
-Saving every head means the head set can be chosen or changed later without rerunning, and random
-head sets come for free. Attention metrics come from analysis/metrics.py (value-token positions);
-two extra columns are added here:
-  sink_rel    lse(sink scores) - lse(all other scores) = logit(sink_mass). Unlike the raw pre-softmax
-              sink_score, it does not move when every score at the query shifts by the same amount.
-  top_region  region of the head's single strongest key (sink/target/distractors/punct/filler/other).
+Writes heads/runs/<model>/<split>_prompts.parquet (one row per prompt) and <split>_head_stats.parquet
+(one row per prompt x head, all heads). Besides analysis/metrics.py columns, adds
+  sink_rel    lse(sink scores) - lse(other scores) = logit(sink_mass), invariant to a uniform score shift
+  top_region  region of the head's strongest key
 
 Usage (GPU): python heads/exp1_capture.py --model qwen2.5-1.5b --split calib eval --n-records 8
 """
 import argparse
+import faulthandler
+import json
 import subprocess
 import sys
 import time
@@ -54,7 +50,7 @@ def install_capture():
 
 
 class CachedDecode:
-    """metrics.punct_positions decodes every token; cache per id so 1000-token prompts stay cheap."""
+    """Per-id decode cache for metrics.punct_positions."""
 
     def __init__(self, tok):
         self.tok, self.cache = tok, {}
@@ -88,7 +84,6 @@ def run_split(model, tok, rows, n_layers, n_heads, batch, device, model_key, com
             err = (torch.softmax(scores, -1) - p_model).abs().max().item()
             assert err < 1e-3, f"captured scores disagree with model attention (max err {err:.2e})"
             print(f"capture check: max |softmax(scores) - attention| = {err:.1e}", flush=True)
-            import faulthandler
             faulthandler.cancel_dump_traceback_later()
             checked = True
         scores = scores.cpu().numpy().reshape(len(chunk), n_layers * n_heads, -1)
@@ -126,10 +121,7 @@ def main():
     p.add_argument("--out", default=None, help="default heads/runs/<model>")
     args = p.parse_args()
 
-    import faulthandler
-    import json
-
-    # If setup stalls, dump every thread's stack to the log every 2 min (cancelled after the first batch).
+    # Dump stacks every 2 min if setup stalls; cancelled after the first batch.
     faulthandler.dump_traceback_later(120, repeat=True)
     print("importing transformers", flush=True)
     from generate import load_tokenizer
@@ -142,7 +134,7 @@ def main():
     hf_name, rev = MODELS[args.model]
     tok = load_tokenizer(args.model)
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    # float32 like data/calibrate.py, so accuracy here matches the calibration numbers
+    # float32 to match data/calibrate.py
     model = AutoModelForCausalLM.from_pretrained(hf_name, revision=rev, dtype=torch.float32,
                                                  attn_implementation="eager").to(device).eval()
     n_layers, n_heads = model.config.num_hidden_layers, model.config.num_attention_heads

@@ -9,7 +9,6 @@ import glob
 import sys
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "analysis"))
@@ -63,12 +62,11 @@ def main():
         t1 = stats.exp1_per_head(h, f, metric="sink_score", b=2000).set_index(["layer", "head"])
         t2 = stats.exp1_per_head(h, f, metric="sink_mass", b=2000).set_index(["layer", "head"])
         t = t1[["diff", "lo", "hi"]].join(t2[["diff", "lo", "hi"]], lsuffix="_score", rsuffix="_mass")
-        base_mass = h[(h.high_condition == f) & (h.condition == "low")].groupby(["layer", "head"]).sink_mass.mean()
-        t["mass_low"] = base_mass
+        t["mass_low"] = h[(h.high_condition == f) & (h.condition == "low")].groupby(["layer", "head"]).sink_mass.mean()
         print(f"  {f}:")
         print(t.sort_values("diff_mass").round(4).to_string())
-        up = ((t.lo_mass > 0)).sum(); down = (t.hi_mass < 0).sum()
-        print(f"  {f}: sink weight rises reliably in {up} heads, falls in {down}, of {len(t)}")
+        print(f"  {f}: sink weight rises reliably in {(t.lo_mass > 0).sum()} heads, "
+              f"falls in {(t.hi_mass < 0).sum()}, of {len(t)}")
 
 
 if __name__ == "__main__":

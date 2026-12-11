@@ -1,15 +1,8 @@
-"""Locate each model's attention sink(s) empirically with the median-mass approach.
+"""Find attention sink positions on random WikiText chunks.
 
-For each WikiText chunk (random start, so the first token varies):
-  1. For every head, take the attention that late queries (second half of the sequence) send
-     to each early key position (first half). Every early key is visible to the same set of
-     queries, so masses are comparable across positions and free of recency effects.
-  2. Take the median of that mass across all heads (layers x heads) for each key position.
-  3. Flag a position as a sink in that chunk if the median mass exceeds --tau.
-
-A position is reported as a sink if it is flagged in at least --min-rate of chunks. Tokens that
-get flagged away from fixed positions (e.g. newlines, punctuation) are reported separately as
-content-dependent sink candidates.
+Per chunk, each head's mean attention from late queries (second half) to each early key (first half)
+is taken, then the median across heads; positions above --tau are flagged. A position is a sink if
+flagged in at least --min-rate of chunks. Other flagged tokens are reported as content sink candidates.
 
 Usage: python heads/find_sinks.py --model qwen2.5-1.5b
 """
@@ -57,7 +50,6 @@ def main():
     flag_counts = np.zeros(half)
     median_sum = np.zeros(half)
     mass_sum = None  # [layers, heads, half]
-    flagged_tokens = Counter()  # tokens flagged at positions that are not fixed sinks (filled in below)
     flagged_records = []
 
     for _ in range(args.n_samples):
@@ -74,6 +66,7 @@ def main():
 
     rates = flag_counts / args.n_samples
     sink_positions = [int(k) for k in np.nonzero(rates >= args.min_rate)[0]]
+    flagged_tokens = Counter()
     for rec in flagged_records:
         for k, t in rec:
             if k not in sink_positions:

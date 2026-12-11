@@ -4,8 +4,7 @@ import math
 import pytest
 import torch
 
-from hooks import (Intervention, LayerPlan, build_plans, delta_for_target, edit_scores, group_logweight,
-                   scaled_weight, scale_z)
+from hooks import Intervention, LayerPlan, build_plans, edit_scores, group_logweight, scaled_weight, scale_z
 
 B, H, S, D = 3, 4, 10, 5
 
@@ -101,7 +100,7 @@ def test_zero_weight_group_is_left_alone():
 
 
 def test_output_scale_equals_attention_edit_when_sink_value_is_zero():
-    """PLAN V7: with v_sink = 0, rescaling the head output reproduces the δ edit exactly."""
+    """With v_sink = 0, rescaling the head output reproduces the δ edit exactly."""
     s0 = causal_scores()
     v = torch.randn(B, H, S, D)
     v[:, :, 0] = 0
@@ -121,7 +120,7 @@ def test_output_scale_equals_attention_edit_when_sink_value_is_zero():
 
 
 def test_output_scale_gap_matches_sink_value_formula():
-    """With v_sink != 0 the gap is v_sink (a' - a)/(1 - a)  (PLAN §3.3)."""
+    """With v_sink != 0 the gap is v_sink (a' - a)/(1 - a)."""
     s0 = causal_scores()
     v = torch.randn(B, H, S, D)
     heads = torch.tensor([0])

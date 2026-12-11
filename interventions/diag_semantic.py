@@ -1,12 +1,9 @@
-"""Diagnostic: is the semantic condition easy because meaning doesn't interfere, or because of the
-modifier shortcut? (Calibration split only; does not modify data/generate.py.)
+"""Diagnostic: does the modifier act as a shortcut in the semantic condition? (calibration split)
 
 Builds the semantic family two ways from the same facts and seed:
-  orig    Anne's design. Distractors keep their own modifiers:  low "green lemon", sem "green heron".
-  shared  Every distractor takes the TARGET's modifier:          low "blue lemon",  sem "blue heron".
-In both, a pair differs only in the distractor nouns (same vs different category as the target), so
-Anne's check_pair still applies. Comparing sem-vs-low in `shared` tests semantic interference with
-the modifier shortcut removed.
+  orig    distractors keep their own modifiers:  low "green lemon", sem "green heron"
+  shared  every distractor takes the target's:   low "blue lemon",  sem "blue heron"
+Comparing sem vs low in `shared` tests semantic interference with the shortcut removed.
 
 Usage: python interventions/diag_semantic.py --model qwen2.5-1.5b --n-records 8 --pairs 100 --out <dir>
 Writes <dir>/calib_sem_<variant>_N<N>.jsonl (semantic family only: low, sem, nodist rows).

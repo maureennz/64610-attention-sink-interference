@@ -1,15 +1,12 @@
-"""Week-1 inference benchmark (PLAN.md §6, D9).
-
-For each dtype × batch size: forward passes per hour on ~1000-token prompts, (a) plain forward,
-(b) with the δ hook on the head set and answer-row recording in every layer (what the runner does).
-Then precision: how much bfloat16 moves the logit margin relative to float32, at δ = 0 and δ = -2,
-compared with the δ effect itself.
+"""Inference benchmark: throughput per dtype × batch size (plain vs hooked forward), and how much
+bfloat16 moves the logit margin and the δ = -2 effect relative to float32.
 
 Usage: python interventions/benchmark.py --model qwen2.5-1.5b --batch-sizes 1 4 8 16 32
 """
 import argparse
 import json
 import time
+from pathlib import Path
 
 import torch
 
@@ -77,7 +74,7 @@ def main():
                 report["throughput"].append(rec)
                 print(rec, flush=True)
 
-        # precision probe on all dev prompts at δ = 0 and δ = -2
+        # precision probe at δ = 0 and δ = -2
         n = min(len(rows), 24)
         tokens = torch.tensor([r["tokens"] for r in rows[:n]], device=dev)
         out = {}
@@ -107,7 +104,6 @@ def main():
         print("precision:", report["precision"])
 
     path = args.out or util.ROOT / "interventions" / "results" / f"benchmark_{args.model}.json"
-    from pathlib import Path
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text(json.dumps(report, indent=1))
     print(f"wrote {path}")

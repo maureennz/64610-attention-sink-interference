@@ -3,7 +3,7 @@
     python interventions/aggregate_final.py   (from the repo root)
 """
 import sys, json
-import numpy as np, pandas as pd
+import numpy as np
 sys.path.insert(0, "analysis"); sys.path.insert(0, "interventions")
 import stats
 from analyze_pilot import load
@@ -26,13 +26,13 @@ for model in ["qwen2.5-1.5b", "llama-3.2-1b"]:
                 else:
                     row.update(dm=0, lo=0, hi=0)
                 o["sweep"].append(row)
-    # controls + random, lex family, Δ(high) and Δ(low)
     allm = stats.with_baseline(ex)
     for d in [-np.inf, -2.0, 2.0]:
         for (hs, ctl), g in allm[allm.delta == d].groupby(["head_set", "control"]):
             for fam in ["lex", "sem"]:
                 gg = g[g.high_condition == fam]
-                if gg.empty: continue
+                if gg.empty:
+                    continue
                 r = stats.interaction(gg, fam, b=1000)
                 o["controls" if hs == "retrieval" else "random"].append(dict(
                     head_set=hs, control=ctl, family=fam, delta=d,
